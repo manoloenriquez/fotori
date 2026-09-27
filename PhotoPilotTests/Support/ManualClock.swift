@@ -20,6 +20,8 @@ nonisolated final class ManualClock: Clock, Sendable {
     private struct State {
         var now = Instant(offset: .zero)
         var sleepers: [Sleeper] = []
+        /// Cancellations that arrived before the sleeper registered its continuation.
+        var cancelledBeforeRegistration: Set<UUID> = []
     }
 
     private let state = Mutex(State())
@@ -31,18 +33,28 @@ nonisolated final class ManualClock: Clock, Sendable {
 
     func sleep(until deadline: Instant, tolerance: Duration?) async throws {
         let id = UUID()
+        enum Outcome { case fireNow, cancelled, parked }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                let fireNow = state.withLock { s -> Bool in
-                    if deadline <= s.now { return true }
+                let outcome = state.withLock { s -> Outcome in
+                    if s.cancelledBeforeRegistration.remove(id) != nil { return .cancelled }
+                    if deadline <= s.now { return .fireNow }
                     s.sleepers.append(Sleeper(id: id, deadline: deadline, continuation: continuation))
-                    return false
+                    return .parked
                 }
-                if fireNow { continuation.resume() }
+                switch outcome {
+                case .fireNow: continuation.resume()
+                case .cancelled: continuation.resume(throwing: CancellationError())
+                case .parked: break
+                }
             }
         } onCancel: {
+            // The handler can run before the body registers the sleeper; remember it.
             let removed = state.withLock { s -> Sleeper? in
-                guard let index = s.sleepers.firstIndex(where: { $0.id == id }) else { return nil }
+                guard let index = s.sleepers.firstIndex(where: { $0.id == id }) else {
+                    s.cancelledBeforeRegistration.insert(id)
+                    return nil
+                }
                 return s.sleepers.remove(at: index)
             }
             removed?.continuation.resume(throwing: CancellationError())

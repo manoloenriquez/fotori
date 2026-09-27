@@ -99,31 +99,29 @@ struct PresetChips<Value: Hashable>: View {
     let select: (Value) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                    chip(option.1, selected: !isCustom && option.0 == selection) {
-                        isCustom = false
-                        select(option.0)
-                    }
+        FlowLayout(spacing: 8) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                chip(option.1, selected: !isCustom && option.0 == selection) {
+                    isCustom = false
+                    select(option.0)
                 }
-                chip("Custom", selected: isCustom) { isCustom = true }
             }
-            .padding(.vertical, 4)
+            chip("Custom", selected: isCustom) { isCustom = true }
         }
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .padding(.vertical, 4)
+        .animation(Theme.settle, value: isCustom)
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? Color.black : Color.white)
+                .foregroundStyle(selected ? Theme.onAccent : Color.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(selected ? Color.yellow : Color.white.opacity(0.12), in: Capsule())
+                .background(selected ? Theme.accent : Theme.control, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

@@ -7,6 +7,7 @@ struct ShootControlsView: View {
 
     @State private var isConfiguring = false
     @State private var startError: String?
+    @State private var startCount = 0
 
     private var shoot: ShootEngine { environment.shoot }
     private var settings: AppSettings { environment.settings }
@@ -40,6 +41,7 @@ struct ShootControlsView: View {
             @Bindable var settings = settings
             ShootConfigurationSheet(configuration: $settings.shootConfiguration)
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.surface)   // solid: the yellow Start button must not bleed through
         }
         .alert("Can't start", isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -60,12 +62,13 @@ struct ShootControlsView: View {
                 Button(action: start) {
                     Text("Start")
                         .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.onAccent)
                         .frame(width: 92, height: 92)
-                        .background(Color.yellow, in: Circle())
+                        .background(Theme.accent, in: Circle())
                         .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 3).padding(-5))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(scale: 0.92))
+                .sensoryFeedback(.impact(weight: .medium), trigger: startCount)
                 .disabled(!canStart)
                 .opacity(canStart ? 1 : 0.4)
                 .accessibilityIdentifier("shoot.start")
@@ -82,8 +85,9 @@ struct ShootControlsView: View {
             Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90.camera")
                 .font(.title2)
                 .frame(width: 52, height: 52)
-                .background(.white.opacity(0.15), in: Circle())
+                .background(Theme.control, in: Circle())
         }
+        .buttonStyle(.pressable)
         .foregroundStyle(.white)
         .disabled(!camera.canSwitchCamera || !camera.isPreviewAvailable)
         .opacity(camera.canSwitchCamera && camera.isPreviewAvailable ? 1 : 0.35)
@@ -93,6 +97,7 @@ struct ShootControlsView: View {
     private func start() {
         do {
             try shoot.start(settings.shootConfiguration, mirrorFrontPhotos: settings.mirrorFrontPhotos)
+            startCount += 1
         } catch {
             startError = error.localizedDescription
         }
@@ -139,8 +144,8 @@ struct ShootControlsView: View {
             HStack(spacing: 24) {
                 Button("Resume") { shoot.resume() }
                     .buttonStyle(.borderedProminent)
-                    .tint(.yellow)
-                    .foregroundStyle(.black)
+                    .tint(Theme.accent)
+                    .foregroundStyle(Theme.onAccent)
                 StopButton(title: "Stop") { shoot.stop() }
             }
         }
@@ -175,7 +180,7 @@ struct ConfigurationChips: View {
             .font(.footnote.weight(.medium))
             .foregroundStyle(.white)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(scale: 0.98))
         .accessibilityIdentifier("shoot.configure")
         .accessibilityLabel("Shoot settings")
     }
@@ -185,7 +190,7 @@ struct ConfigurationChips: View {
             .labelStyle(.titleAndIcon)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(.white.opacity(0.12), in: Capsule())
+            .background(Theme.control, in: Capsule())
     }
 }
 
@@ -242,9 +247,9 @@ struct StopButton: View {
                     .foregroundStyle(.white)
             }
             .frame(width: 92, height: 92)
-            .background(.white.opacity(0.15), in: Circle())
+            .background(Theme.control, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(scale: 0.92))
         .accessibilityIdentifier("shoot.stop")
         .accessibilityLabel(title)
     }
@@ -252,6 +257,7 @@ struct StopButton: View {
 
 /// Big number on the preview during the countdown; live counter pill while shooting.
 struct ShootOverlay: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: ShootState
 
     var body: some View {
@@ -261,8 +267,8 @@ struct ShootOverlay: View {
                 .font(.system(size: 160, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .shadow(radius: 12)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.snappy, value: remaining)
+                .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
+                .animation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy, value: remaining)
                 .accessibilityIdentifier("shoot.countdown")
         case .shooting, .finishing:
             VStack {
@@ -303,8 +309,8 @@ struct ShootSummaryCard: View {
                 if summary.sessionID != nil {
                     Button("View session", action: onView)
                         .buttonStyle(.borderedProminent)
-                        .tint(.yellow)
-                        .foregroundStyle(.black)
+                        .tint(Theme.accent)
+                        .foregroundStyle(Theme.onAccent)
                         .accessibilityIdentifier("shoot.viewSession")
                 }
                 Button("Done", action: onDismiss)
@@ -315,7 +321,7 @@ struct ShootSummaryCard: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity)
-        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var headline: String {

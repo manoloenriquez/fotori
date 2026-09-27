@@ -183,16 +183,18 @@ struct LensCapsule: View {
                 } label: {
                     Text(isCurrent ? zoomLabel : preset.label)
                         .font(.system(size: isCurrent ? 14 : 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(isCurrent ? Color.yellow : Color.white)
+                        .foregroundStyle(isCurrent ? Theme.accent : Color.white)
                         .frame(minWidth: 34, minHeight: 34)
                         .padding(.horizontal, isCurrent ? 6 : 0)
-                        .background(Color.white.opacity(isCurrent ? 0.22 : 0.10), in: Circle())
+                        .background(isCurrent ? Theme.controlPressed : Theme.control, in: Circle())
                 }
+                .buttonStyle(.pressable(scale: 0.9))
                 .accessibilityLabel("\(preset.label) lens")
             }
         }
         .padding(6)
         .background(.black.opacity(0.45), in: Capsule())
+        .animation(Theme.settle, value: current)
     }
 
     private var zoomLabel: String {
@@ -225,15 +227,15 @@ struct FocusIndicatorView: View {
     var body: some View {
         VStack(spacing: 4) {
             Rectangle()
-                .strokeBorder(Color.yellow, lineWidth: 1)
+                .strokeBorder(Theme.accent, lineWidth: 1)
                 .frame(width: 72, height: 72)
             if isLocked {
                 Text("AE/AF LOCK")
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.yellow, in: RoundedRectangle(cornerRadius: 3))
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 3))
             }
         }
         .allowsHitTesting(false)
@@ -253,7 +255,7 @@ struct ExposureBiasSlider: View {
             Slider(value: $value, in: range, step: 0.1) { editing in
                 if !editing { onChange(value) }
             }
-            .tint(.yellow)
+            .tint(Theme.accent)
             Image(systemName: "sun.max")
             Text(value.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always())))
                 .font(.caption.monospacedDigit())

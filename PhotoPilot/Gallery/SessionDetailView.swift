@@ -100,8 +100,8 @@ struct SessionDetailView: View {
                     .padding(.vertical, 12)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.yellow)
-            .foregroundStyle(.black)
+            .tint(Theme.accent)
+            .foregroundStyle(Theme.onAccent)
             .accessibilityIdentifier("grid.review")
         }
         .padding(.horizontal, 20)
@@ -224,7 +224,7 @@ struct PhotoCell: View {
                 if isSelecting {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
-                        .foregroundStyle(isSelected ? Color.yellow : Color.white)
+                        .foregroundStyle(isSelected ? Theme.accent : Color.white)
                         .shadow(radius: 2)
                         .padding(6)
                 }
