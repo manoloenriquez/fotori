@@ -1,0 +1,197 @@
+# PhotoPilot — Product Requirements Document
+
+**Status:** v0.1, first milestone built and verified on the iOS simulator. Real-camera paths not yet run on hardware.
+**Last updated:** 2026-09-27
+**Audience:** coding agents and contributors. Read this, then `AGENTS.md` and `docs/ARCHITECTURE.md`, before changing anything.
+
+> Naming: a later design brief called the app "Posely". The owner chose to keep **PhotoPilot** for now (code, bundle id `com.manoloenriquez.photopilot`, display name). Do not rename without being asked.
+
+---
+
+## 1. Product
+
+**One line:** your personal photographer. Put the iPhone down, walk into frame, and PhotoPilot takes many good photos of you; then it helps you find the few worth keeping.
+
+**Problem.** Solo travellers, couples, outfit and lifestyle creators want lots of photos of themselves without asking a stranger. The system Camera's timer takes one shot (or a burst) and dumps everything into the Photos library, where reviewing 150 near-identical frames is slow.
+
+**Solution.** A camera built around a *photoshoot*: countdown, automatic capture at an interval, photos kept in an app-owned session, and a fast swipe review that ends with only the keepers exported to Photos.
+
+**Inspiration, not a clone.** Functionally like Lens Buddy. Visually closer to Apple Camera, Halide, Kino and Darkroom. Must not look like Lens Buddy.
+
+### Users
+- Solo travellers and everyday users taking photos of themselves.
+- Couples and small groups (future modes).
+- Fashion / outfit / lifestyle creators who shoot dozens of variations.
+
+Not a pro manual-camera app. Advanced controls stay secondary.
+
+### Principles (in priority order)
+1. Camera reliability  2. Capture speed  3. Correct orientation  4. Image quality  5. Low UI latency  6. Battery and memory efficiency  7. Clean architecture  8. Pleasant UX.
+
+When in tension: fewer controls over more; familiar iOS patterns over novel ones; the photograph over metadata.
+
+### Hard constraints
+- Native iOS only: Swift, SwiftUI, AVFoundation, PhotoKit, ImageIO (Vision later). No React Native / Flutter / web.
+- No backend, no accounts, no third-party packages. All photos and metadata stay on device.
+- Nothing is written to the user's Photos library except when the user explicitly exports.
+- No core camera, session, review or export feature may ever sit behind a paywall.
+
+---
+
+## 2. Core workflows
+
+The two signature interactions, which get the most design care:
+
+1. **Starting and managing a shoot.** Launch → camera is the default screen → pick a preset or adjust Delay / Interval / Shots → Start → countdown → automatic captures with a live counter → shoot ends at the count or on Stop → session opens.
+2. **Reviewing a large shoot fast.** Open session → Review → swipe or tap Reject / Favorite / Keep per photo, undo freely → completion summary → export favorites, delete rejects.
+
+---
+
+## 3. What is built (v0.1)
+
+Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone · ⏳ not built
+
+### 3.1 Camera
+| Requirement | Status | Notes |
+|---|---|---|
+| Launch straight into camera | ✅ | Camera is the default tab. |
+| Live full-screen rear preview | 🔶 | `CameraEngine` actor + `CameraPreviewView`. Simulator shows an explicit "needs a physical iPhone" state. |
+| Front/rear switch without losing app state | 🔶 | Input swap inside one session; rolls back the old input on failure. |
+| Lens selector (0.5×/1×/2×/3×/5×), only lenses that exist | 🔶 | Computed from `virtualDeviceSwitchOverVideoZoomFactors`, `secondaryNativeResolutionZoomFactors`, `displayVideoZoomFactorMultiplier`. No device-model tables. Logic unit-tested. |
+| Pinch zoom (capped at 10×) | 🔶 | |
+| Tap to focus/expose, long-press AE/AF lock, indicator | 🔶 | Mirrors Apple Camera behaviour. |
+| Exposure compensation | 🔶 | In the camera options sheet. |
+| Grid | ✅ | Toggle on the viewfinder, persisted. |
+| HEIF / JPEG, 12 MP-class default | 🔶 | HEIF when HEVC is available, else JPEG. Resolution tiers Standard / High / Maximum. Selection logic unit-tested. |
+| Orientation follows the device (landscape tripod → landscape photo) | 🔶 | `RotationCoordinator` read per capture. UI is portrait-locked. |
+| Mirror front photos (setting) | 🔶 | |
+| Interruption / runtime error / disconnect handling | 🔶 | Events surface as status text; media-services reset restarts the session. |
+| Camera permission primer before system prompt | ✅ | `CameraModel.Status.permissionNeeded`. |
+| Flash | ⏳ | Deliberately deferred: disables zero-shutter-lag and can't be verified without hardware. |
+| Level / horizon indicator | ⏳ | Deferred to after device sign-off. |
+| 24/48 MP, RAW, ProRAW, Live, Portrait | ⏳ | Architecture allows it (`ResolutionTier`, `CameraConfiguration`). Only tiers exist today. |
+
+### 3.2 Shoot engine
+| Requirement | Status | Notes |
+|---|---|---|
+| Delay: Off / 3 / 5 / 10 s / custom 1–60 s | ✅ | |
+| Interval: Fast / 0.5 / 1 / 2 / 3 / 5 s / custom 0.5–60 s | ✅ | Start-to-start; capture latency is subtracted from the wait. |
+| Shots: 10 / 25 / 50 / 100 / Unlimited / custom 1–1000 | ✅ | Default 3 s · 1 s · 25. |
+| Presets Quick / Outfit / Travel / Custom | ✅ | Quick 3 s·0.5 s·25; Outfit 5 s·1 s·50; Travel 10 s·2 s·25. Editing any value shows Custom. |
+| Explicit state machine | ✅ | `idle → countdown → shooting ⇄ paused → finishing → finished`. |
+| Impossible to run two shoots at once | ✅ | One task slot; `start()` throws `.busy`. |
+| Stop lets the in-flight capture finish and save | ✅ | Run task is never cancelled; only the sleep is. |
+| Never an unbounded capture queue | ✅ | Capture-then-sleep; saves capped at 3 in flight; "Interval limited by device" hint when camera or disk can't keep up. |
+| Interruption → pause → resume/stop | ✅ | Failures during an interruption don't count toward abort. |
+| Backgrounding ends the shoot and drains saves | ✅ | Inside a background task. `.inactive` (banners, Control Center) is ignored. |
+| Abort after 3 consecutive capture or save failures; disk-full; session deleted mid-shoot | ✅ | Each ends with a clear reason. |
+| Storage check before start | ✅ | Needs the estimate plus 200 MB headroom. |
+| Countdown sound + haptics, both toggleable | ✅ | System sounds respect the silent switch. The per-shot shutter sound is iOS's and cannot be suppressed. |
+| Screen stays awake on the camera | ✅ | |
+
+### 3.3 Sessions and storage
+| Requirement | Status | Notes |
+|---|---|---|
+| Each shoot becomes a session; nothing auto-exported | ✅ | |
+| Library of sessions, grouped by day, with cover photo | ✅ | |
+| Rename, delete, shoot info (counts, duration, storage, settings used) | ✅ | |
+| Photos as files in the app container, metadata in JSON | ✅ | `Application Support/Sessions/<uuid>/{manifest.json, photos/, thumbs/}`. |
+| Crash-safe persistence | ✅ | Write photo → thumb → manifest; delete files → manifest; `reconcile` on load adopts orphans, drops missing, regenerates/prunes thumbnails, quarantines corrupt manifests. |
+| Storage used, manage and delete sessions | ✅ | Settings → Storage. |
+
+### 3.4 Grid and review
+| Requirement | Status | Notes |
+|---|---|---|
+| Grid smooth at 500+ photos | ✅ | 400 px JPEG thumbnails, lazy grid, bounded `ImageLoader`, never full-res decodes. Not yet profiled on device. |
+| Multi-select, select all, favorite, export, delete | ✅ | Material selection bar. |
+| Favorites filter, sort by capture time | ✅ | |
+| Full-screen swipe review: left Reject, right Keep, up Favorite, plus buttons | ✅ | Full-screen cover so iOS swipe-back can't steal right swipes. |
+| Momentum-based decisions, subtle tilt, calm exits, haptics | ✅ | Apple's projection function on release velocity. |
+| Undo without confirmation dialogs | ✅ | Toast "Photo rejected · Undo". Decisions persist immediately and in order. |
+| Progress "47 / 163" + thin progress line | ✅ | |
+| Resume a half-finished review | ✅ | Existing favorite/reject flags count as decided. |
+| Completion summary: favorites / kept / rejected, then View favorites, Export favorites, Delete rejected, Return | ✅ | Only permanent deletion asks for confirmation (setting). |
+
+### 3.5 Export
+| Requirement | Status | Notes |
+|---|---|---|
+| Export one / selected / favorites / all | ✅ | "All" and "favorites" skip rejected photos. |
+| Add-only Photos permission, asked only on export | ✅ | Shooting works with Photos denied. |
+| Progress, success and partial-failure reporting with Retry | ✅ | Batches of 20; stops at the first failed batch. |
+| No duplicates on double-tap or re-export | ✅ | Asset identifiers stored per batch; re-export shows "Already in Photos · Export again". Known limit: a crash between a batch succeeding and saving its ids can duplicate at most 20. |
+
+### 3.6 Settings and onboarding
+| Requirement | Status |
+|---|---|
+| Camera: default camera, remember last lens, format, resolution, grid, mirror front | ✅ |
+| Shoot: current defaults shown, countdown sounds, haptics | ✅ (values are edited on the camera screen, not in Settings) |
+| Gallery: open session after shoot, confirm deletion | ✅ |
+| Storage: used, manage, delete all | ✅ |
+| About: version, privacy statement | ✅ |
+| One-screen onboarding, no account | ✅ |
+
+---
+
+## 4. Design system
+
+Defined in `PhotoPilot/DesignSystem/`. Use tokens; never literal colours or arbitrary paddings.
+
+- **Colour:** black / near-black surfaces everywhere (the camera is always dark). Off-white text at three emphasis levels. One accent, butter yellow `#F2D77A` (`Theme.brandAccent`), used sparingly: active states, selected preset, progress, primary buttons. State colours: destructive red, favorite pink, keep green.
+- **Spacing:** 4 · 8 · 12 · 16 · 24 · 32 (`Theme.Space`). **Radius:** 8 · 14 · 22 (`Theme.Radius`). Minimum touch target 44 pt.
+- **Type:** system fonts only. Camera values use rounded, semibold, monospaced digits so the number outweighs its label.
+- **Materials:** translucent only for floating controls over content (viewfinder buttons, lens selector, toast, bars). No nested glass, no decorative blur.
+- **Motion:** springs only. `settle` (no bounce) by default, `quick` for small changes, `flick` (slight bounce) only after a gesture that carried momentum. Reduce Motion swaps springs, tilt and numeric rolls for cross-fades.
+- **Haptics hierarchy** (`Haptics`): selection for choosing a value or lens, medium impact on Start, rigid on Stop, light on review decisions, success on completion. Never on every tap.
+- **Components:** `CameraControlButton`, `ShootParameterControl`, `LensSelector`, `ShootButton`, `ShootProgressView`, `SessionCard`, `PhotoThumbnail`, `ReviewActionButton`, `BottomActionBar`, `Toast`, `EmptyState`, `ThinProgressBar`, `PressableButtonStyle`.
+
+**Avoid:** gradients, glowing or neon controls, dashboard cards, text inside every icon button, fake metrics, "AI powered" labels, oversized headers, dozens of chips.
+
+---
+
+## 5. Architecture summary
+
+Full detail in `docs/ARCHITECTURE.md` and `AGENTS.md`.
+
+- `CameraEngine` (actor) owns `AVCaptureSession`; SwiftUI only sees `CameraModel`.
+- `PhotoCapturing` is the seam between the shoot loop and the camera. `SimulatedPhotoCapturer` (DEBUG + simulator only) makes the full loop testable without hardware.
+- `ShootEngine` (main-actor, `@Observable`) is the single owner of shoot state. Any future trigger (Watch remote, voice) must call its `start` / `stop`.
+- `SessionStore` (actor) owns manifests; `PhotoFileStore` does byte I/O off the main actor; `SessionLibrary` is the UI cache fed by store events.
+- Data model: `Session { id, title, createdAt, endedAt, configuration, photos, schemaVersion }` and `SessionPhoto { id, sequence, capturedAt, fileName, thumbnailFileName, pixelWidth, pixelHeight, cameraPosition, lensLabel, isFavorite, isMarkedForDeletion, exportedAssetIdentifier }`. New fields must be optional so old manifests still decode.
+- Swift 6, strict concurrency, main-actor-by-default app target. iOS 18+, iPhone only, portrait UI.
+
+---
+
+## 6. Quality bar and verification
+
+- **Tests:** 77 Swift Testing unit tests (shoot engine on a manual clock, session store crash safety, review logic, export selection, lens presets, format selection) and 2 XCUITests driving the whole loop on the simulator.
+- **Commands:** see `README.md`. Validate with the full `xcodebuild … test` before every commit.
+- **Reviews:** each phase went through an independent Codex review with accept/reject triage (owner's standing rule; max two rounds).
+- **Physical device:** `docs/DEVICE_TESTING.md` is the required checklist. Nothing in 3.1 marked 🔶 counts as done until it passes there.
+- A screen is not done when it merely works: check spacing, safe areas, empty/error/loading states, long titles, large counts, interruptions and Reduce Motion.
+
+---
+
+## 7. Roadmap
+
+Gate: **no AI features until the full loop is signed off on a physical iPhone.**
+
+| Next | Item |
+|---|---|
+| 1 | Device pass of `docs/DEVICE_TESTING.md`; fix what hardware reveals (orientation, lens presets, interval sustainability, memory over 200 shots). |
+| 2 | Flash and level indicator. Dynamic Type at accessibility sizes and a VoiceOver walkthrough. |
+| 3 | **Phase 7 — Smart gallery** (technical quality only). `SmartPhotoAnalyzer` producing sharpness, exposure, face/eyes-open, person detected, perceptual hash; runs after capture, never blocks the camera. Scores stored as optional `SessionPhoto` fields. |
+| 4 | **Moments:** cluster near-identical sequential frames (Vision feature prints + capture-time proximity), show a recommended best frame with alternatives underneath ("183 photos → 24 moments"). Never cluster unrelated images aggressively. |
+| 5 | **Best-shot ranking** from measurable criteria only. Show ranked picks, not fake-precision scores. |
+| Later | Smart framing guidance ("Move left", "Step back", "Perfect framing"), pose coach cards ("Pose 2/6 · Turn left") with speech, couples and group modes, Apple Watch remote, StoreKit 2 `FeatureGate` for Pro features. |
+
+**Ethics rule for all intelligence features:** score technical quality only. Never score attractiveness, body shape, beauty, ethnicity or gender presentation. Guidance reads like a photographer, not a model (no "AI score 84", no confidence percentages).
+
+---
+
+## 8. Open questions
+
+- Final product name (PhotoPilot vs. Posely) and a real app icon.
+- Which features become Pro, and the pricing model.
+- Whether "Unlimited" should become the default shot count (the owner briefly preferred run-until-Stop, then restored Shots).
+- iPad support (currently iPhone only).
+- GitHub remote and TestFlight timing.

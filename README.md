@@ -5,6 +5,8 @@ tripod, pick a countdown, an interval and a shot count, press Start, and PhotoPi
 taking photos into a photoshoot session. Review hundreds of shots fast, keep the good
 ones, and export only those to Apple Photos. Everything stays on the device.
 
+Product requirements and roadmap: [`docs/PRD.md`](docs/PRD.md).
+
 ## Stack
 - Runtime: iOS 18.0+, iPhone only, portrait UI (capture orientation follows the device)
 - Language: Swift 6 language mode, strict concurrency, approachable concurrency, main-actor-by-default app module

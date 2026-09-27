@@ -6,6 +6,9 @@ sessions → fast review → explicit export to Apple Photos. Local-only, no acc
 camera layer must survive later additions (smart framing, pose coach, voice, duplicate
 clustering, best-shot ranking, Apple Watch remote) without a rewrite.
 
+## Read first
+`docs/PRD.md` (what the product is, what is built, what is next and what must never be built), then `docs/ARCHITECTURE.md`.
+
 ## Stack
 Swift 6 (strict + approachable concurrency, `SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor` on
 the app target), SwiftUI, AVFoundation, PhotoKit, ImageIO. iOS 18+, iPhone, portrait UI.
