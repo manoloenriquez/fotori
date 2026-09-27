@@ -4,12 +4,13 @@ import SwiftUI
 struct RootTabView: View {
     enum Section: Hashable { case camera, sessions, settings }
 
+    @Environment(AppEnvironment.self) private var environment
     @State private var selection: Section = .camera
 
     var body: some View {
         TabView(selection: $selection) {
             Tab("Camera", systemImage: "camera", value: Section.camera) {
-                Text("PhotoPilot")
+                CameraView(camera: environment.camera)
             }
             Tab("Sessions", systemImage: "photo.stack", value: Section.sessions) {
                 Text("Sessions")
