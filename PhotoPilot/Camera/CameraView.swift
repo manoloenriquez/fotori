@@ -50,6 +50,7 @@ struct CameraView: View {
                 }
             }
         }
+        .environment(\.mountRotation, mount.orientation.contentRotation)
         .toolbarVisibility(isShooting ? .hidden : .visible, for: .tabBar)
         .animation(reduceMotion ? nil : Theme.settle, value: isShooting)
         .task { await camera.activate() }
@@ -151,6 +152,7 @@ struct CameraView: View {
                 statusText
             }
             Spacer()
+            ShootAudioMenu()
             CameraControlButton(symbol: "slider.horizontal.3", label: "Camera options", identifier: "camera.options") {
                 showingOptions = true
             }
@@ -263,7 +265,8 @@ struct CameraView: View {
     @ViewBuilder
     private var bottomCluster: some View {
         VStack(spacing: Theme.Space.l) {
-            if let status, !statusOnViewfinder || status.kind == .countdown {
+            // Landscape: the rotated plate / countdown numeral on the viewfinder carries it all.
+            if let status, !statusOnViewfinder {
                 // Countdown numeral lives on the viewfinder; the plate below explains it.
                 ShootStatusPlate(content: status, compact: status.kind == .countdown)
                     .transition(.opacity)
@@ -398,7 +401,9 @@ struct CameraView: View {
             }
             try shoot.start(settings.shootConfiguration, continuing: environment.continuingSessionID,
                             mirrorFrontPhotos: settings.mirrorFrontPhotos,
-                            suppressShutterSound: settings.countdownSounds)
+                            // Suppress iOS's shutter when our tick replaces it, or when the user chose
+                            // Silent. Voice-only keeps the system shutter as the per-photo cue.
+                            suppressShutterSound: settings.countdownSounds || settings.shootAudio == .silent)
             Haptics.shoot()
         } catch {
             Haptics.warning()
@@ -433,6 +438,7 @@ struct CameraView: View {
 /// larger and shows the live zoom value while pinching.
 struct LensSelector: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mountRotation) private var mountRotation
     let presets: [LensPreset]
     let current: LensPreset?
     let displayZoom: Double
@@ -448,6 +454,8 @@ struct LensSelector: View {
                     Text(isCurrent ? zoomLabel : preset.compactLabel)
                         .font(.system(size: isCurrent ? 14 : 12, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(isCurrent ? Theme.brandAccent : Theme.textPrimary)
+                        .rotationEffect(mountRotation)
+                        .animation(reduceMotion ? nil : Theme.settle, value: mountRotation)
                         .frame(minWidth: 34, minHeight: 34)
                         .padding(.horizontal, isCurrent ? Theme.Space.s : 0)
                         .background(isCurrent ? Theme.controlActive : Color.clear, in: Circle())
@@ -644,5 +652,38 @@ struct ExposureBiasSlider: View {
         .onChange(of: value) { _, new in onChange(new) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Exposure compensation")
+    }
+}
+
+/// Quick audio control on the viewfinder: the user is standing at the phone in a quiet
+/// place and shouldn't have to go to Settings. Maps onto the two feedback settings.
+struct ShootAudioMenu: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.mountRotation) private var mountRotation
+
+    var body: some View {
+        let settings = environment.settings
+        Menu {
+            Picker("Shoot audio", selection: Binding(get: { settings.shootAudio }, set: { settings.shootAudio = $0; Haptics.selection() })) {
+                ForEach(AppSettings.ShootAudio.allCases) { mode in
+                    Label {
+                        Text(mode.title)
+                        Text(mode.subtitle)
+                    } icon: {
+                        Image(systemName: mode.symbol)
+                    }
+                    .tag(mode)
+                }
+            }
+        } label: {
+            Image(systemName: settings.shootAudio.symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(settings.shootAudio == .silent ? Theme.brandAccent : Theme.textPrimary)
+                .rotationEffect(mountRotation)
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Shoot audio: \(settings.shootAudio.title)")
+        .accessibilityIdentifier("camera.audio")
     }
 }

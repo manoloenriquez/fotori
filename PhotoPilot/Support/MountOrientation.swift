@@ -32,6 +32,11 @@ nonisolated enum MountOrientation: Equatable, Sendable {
     }
 }
 
+extension EnvironmentValues {
+    /// Rotation that keeps camera glyphs and short labels upright on a landscape tripod.
+    @Entry var mountRotation: Angle = .zero
+}
+
 @Observable
 final class MountOrientationObserver {
     private(set) var orientation: MountOrientation = .portrait

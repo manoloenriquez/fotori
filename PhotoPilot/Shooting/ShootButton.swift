@@ -5,6 +5,7 @@ import SwiftUI
 /// Shooting → stop square inside a progress ring. Finished → a brief check.
 struct ShootButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mountRotation) private var mountRotation
     let state: ShootState
     let configuration: ShootConfiguration
     let isEnabled: Bool
@@ -22,6 +23,8 @@ struct ShootButton: View {
                     .frame(width: outer, height: outer)
                 ring
                 core
+                    .rotationEffect(mountRotation)
+                    .animation(reduceMotion ? nil : Theme.settle, value: mountRotation)
             }
             .frame(width: outer, height: outer)
             .contentShape(Circle())

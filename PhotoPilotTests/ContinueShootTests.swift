@@ -475,3 +475,30 @@ struct ContinueShootTests {
         #expect(deleteTime < .seconds(3))
     }
 }
+
+@Suite struct ShootAudioSettingTests {
+    private func settings() -> AppSettings {
+        AppSettings(defaults: UserDefaults(suiteName: "audio-\(UUID().uuidString)")!)
+    }
+
+    @Test func defaultsToVoiceAndSounds() {
+        #expect(settings().shootAudio == .voiceAndSounds)
+    }
+
+    @Test(arguments: AppSettings.ShootAudio.allCases)
+    func modeRoundTripsThroughTheTwoSettings(mode: AppSettings.ShootAudio) {
+        let s = settings()
+        s.shootAudio = mode
+        #expect(s.shootAudio == mode)
+        #expect(s.voiceGuidance == (mode == .voiceAndSounds))
+        #expect(s.countdownSounds == (mode != .silent))
+    }
+
+    @Test func silentPersists() {
+        let suite = "audio-\(UUID().uuidString)"
+        let first = AppSettings(defaults: UserDefaults(suiteName: suite)!)
+        first.shootAudio = .silent
+        let reopened = AppSettings(defaults: UserDefaults(suiteName: suite)!)
+        #expect(reopened.shootAudio == .silent)
+    }
+}

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Round icon button used over camera content and in floating bars. 44 pt target.
 struct CameraControlButton: View {
+    @Environment(\.mountRotation) private var mountRotation
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let symbol: String
     let label: String
     var isActive = false
@@ -15,6 +17,8 @@ struct CameraControlButton: View {
                 .font(.system(size: size * 0.4, weight: .semibold))
                 .symbolVariant(isActive ? .fill : .none)
                 .foregroundStyle(isActive ? Theme.brandAccent : Theme.textPrimary)
+                .rotationEffect(mountRotation)
+                .animation(reduceMotion ? nil : Theme.settle, value: mountRotation)
                 .frame(width: size, height: size)
                 .background(.ultraThinMaterial, in: Circle())
         }

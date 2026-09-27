@@ -139,14 +139,17 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 | Countdown: huge numeral + GET READY on the viewfinder; plate below with shots and pace | ✅ | |
 | Shooting: status word, ~100 pt count / target, time left, Stop with progress ring | ✅ | Unlimited: "Tap Stop to finish". |
 | States colour-coded: countdown accent, shooting red, paused amber, done green, stopped red | ✅ | |
-| Status rotates upright for a landscape-mounted phone | 🔶 | `MountOrientation` from device orientation; in landscape the plate moves onto the viewfinder. Needs a device to rotate. |
+| Landscape photos: mount the phone sideways and the photos come out landscape and upright | 🔶 | Capture orientation follows the device (`RotationCoordinator`); the UI stays portrait-locked like Apple Camera. |
+| Landscape setup reads upright: camera glyphs, lens labels, the shoot button's contents, the countdown and the status plate all turn with the mount | 🔶 | `MountOrientation` → `\.mountRotation` environment; layout doesn't move, glyphs do. In landscape the plate sits on the viewfinder. Needs a device to rotate. |
 | Capture pulse: soft edge ring after each photo, **rear camera only**, never a flash | ✅ | Front camera would light the subject and shift exposure. |
 | Completion: DONE · N photos ("N more · M in this shoot" after Continue) held 4 s, then opens the shoot if the setting is on | ✅ | "Done" or "View shoot" act immediately. |
 | Shoot-ending failure: SHOOT STOPPED · plain reason · N saved; never auto-opens | ✅ | Storage full / Camera stopped working / The shoot was deleted. |
 | Interruption: PAUSED immediately (the interval sleep is cancelled), spoken, Resume / Stop | ✅ | Pause is not a user control; it only appears when the system pauses the camera. |
 | Voice: "Starting in N seconds" (delay ≥ 5 s), "Halfway" (≥ 20 shots), "Five left" (≥ 15), every 25 for Unlimited, "Done. N photos." / "Stopped. N photos." / "Shoot stopped. <reason>." / "Paused." / "Resuming." | ✅ | Pure rules in `ShootCues`, unit-tested. |
 | Sounds: beeps on 3-2-1, start tone, done / stopped tones | ✅ | Generated in memory; no bundled assets. |
-| Audible with the ringer switch off | ✅ | Playback audio session mixed with other audio. The user started a hands-free shoot and cannot see the phone; both toggles are in Settings. |
+| Audible with the ringer switch off | ✅ | Playback audio session mixed with other audio. The user started a hands-free shoot and cannot see the phone. |
+| Turn audio off from the camera | ✅ | Speaker button on the viewfinder: **Voice & sounds** (default) · **Sounds only** · **Silent**. Maps onto the two Settings toggles, which stay for fine control. The button turns accent when Silent. |
+| Silent really is silent | 🔶 | In **Silent**, PhotoPilot asks iOS to suppress its shutter where the law allows. With sounds on, the tick replaces the shutter. Voice-only (a Settings combination) keeps iOS's shutter so every photo still has a cue. Where suppression is not allowed (e.g. Japan, Korea) iOS's shutter always plays. |
 | Capture tick **replaces** the system shutter where iOS allows suppression; where it doesn't (e.g. Japan, Korea) the system shutter plays and nothing is added | 🔶 | `isShutterSoundSuppressionSupported` check per capture; never two sounds per photo. Needs a device. |
 | First-shoot hint on the viewfinder ("After you tap Start you'll have 10 s…") until the first shoot saves photos | ✅ | |
 

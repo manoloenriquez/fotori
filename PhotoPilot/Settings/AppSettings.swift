@@ -54,6 +54,44 @@ final class AppSettings {
         confirmDeletion = defaults.object(forKey: Key.confirmDeletion) as? Bool ?? true
     }
 
+    /// The camera screen's quick control over the two feedback settings.
+    enum ShootAudio: String, CaseIterable, Identifiable {
+        case voiceAndSounds, soundsOnly, silent
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .voiceAndSounds: "Voice & sounds"
+            case .soundsOnly: "Sounds only"
+            case .silent: "Silent"
+            }
+        }
+        var subtitle: String {
+            switch self {
+            case .voiceAndSounds: "Countdown, milestones and “Done”"
+            case .soundsOnly: "Beeps and a tick per photo"
+            case .silent: "No sounds, including the shutter where allowed"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .voiceAndSounds: "speaker.wave.3"
+            case .soundsOnly: "speaker.wave.1"
+            case .silent: "speaker.slash"
+            }
+        }
+    }
+
+    var shootAudio: ShootAudio {
+        get {
+            if voiceGuidance { return .voiceAndSounds }   // voice without sounds reads as full audio here
+            return countdownSounds ? .soundsOnly : .silent
+        }
+        set {
+            voiceGuidance = newValue == .voiceAndSounds
+            countdownSounds = newValue != .silent
+        }
+    }
+
     var cameraConfiguration: CameraConfiguration {
         CameraConfiguration(preferredCodec: photoCodec, resolutionTier: resolutionTier, mirrorFrontPhotos: mirrorFrontPhotos)
     }

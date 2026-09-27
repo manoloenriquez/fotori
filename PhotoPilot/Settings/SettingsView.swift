@@ -33,7 +33,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Shoot feedback")
                 } footer: {
-                    Text("So you can follow the shoot from a distance: a spoken countdown, “Halfway”, “Five left” and “Done”, plus countdown beeps and a soft tick for each photo. They play even when your iPhone is on silent. Delay, interval and shots are set on the Camera tab.")
+                    Text("So you can follow the shoot from a distance: a spoken countdown, “Halfway”, “Five left” and “Done”, plus countdown beeps and a soft tick for each photo. They play even when your iPhone is on silent. With both off, PhotoPilot also silences the camera shutter where the law allows. You can also switch these from the speaker button on the Camera tab.")
                 }
                 Section("General") {
                     Toggle("Haptics", isOn: $settings.haptics)
