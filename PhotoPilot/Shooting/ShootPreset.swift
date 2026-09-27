@@ -19,7 +19,7 @@ nonisolated enum ShootPreset: String, CaseIterable, Identifiable, Sendable {
     var configuration: ShootConfiguration? {
         switch self {
         case .quick: ShootConfiguration(startDelay: .seconds(3), interval: .milliseconds(500), shotCount: 25)
-        case .outfit: ShootConfiguration(startDelay: .seconds(5), interval: .seconds(1), shotCount: 50)
+        case .outfit: ShootConfiguration(startDelay: .seconds(10), interval: .seconds(1), shotCount: 50)
         case .travel: ShootConfiguration(startDelay: .seconds(10), interval: .seconds(2), shotCount: 25)
         case .custom: nil
         }
@@ -48,7 +48,7 @@ nonisolated enum ShootParameter: String, Identifiable, Sendable {
         switch self {
         case .delay: "Time to get into position after you press Start."
         case .interval: "Time from one photo to the next. Very short intervals depend on what the camera and storage can sustain."
-        case .shots: "How many photos to take before the shoot ends on its own."
+        case .shots: "How many photos to take before the shoot ends on its own. Unlimited keeps going until you tap Stop."
         }
     }
 }

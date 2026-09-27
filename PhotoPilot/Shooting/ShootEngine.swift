@@ -17,6 +17,9 @@ nonisolated enum SaveOutcome: Sendable {
 final class ShootEngine {
     private(set) var state: ShootState = .idle
     private(set) var lastError: String?
+    /// The session this shoot writes into, known from `start()` for a continued shoot and
+    /// from session creation for a new one. The UI refuses to delete it while set.
+    private(set) var targetSessionID: UUID?
 
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var sleepTask: Task<Void, any Error>?
@@ -31,7 +34,7 @@ final class ShootEngine {
     private let store: SessionStore
     private let fileStore: any PhotoFileSaving
     private let clock: any Clock<Duration>
-    private let feedback: any CountdownFeedback
+    private let feedback: any ShootFeedback
     private let availableStorage: () -> Int64?
 
     static let maxSavesInFlight = 3
@@ -44,7 +47,7 @@ final class ShootEngine {
         store: SessionStore,
         fileStore: any PhotoFileSaving = PhotoFileStore(),
         clock: any Clock<Duration> = ContinuousClock(),
-        feedback: any CountdownFeedback,
+        feedback: any ShootFeedback,
         availableStorage: @escaping () -> Int64? = ShootEngine.systemAvailableStorage
     ) {
         self.capturer = capturer
@@ -63,7 +66,14 @@ final class ShootEngine {
 
     // MARK: Commands
 
-    func start(_ configuration: ShootConfiguration, mirrorFrontPhotos: Bool = true) throws(ShootStartError) {
+    /// Starts a shoot. `continuing` appends to that existing session instead of creating
+    /// one; the session is never created, renamed or deleted by a continued run.
+    func start(
+        _ configuration: ShootConfiguration,
+        continuing sessionID: UUID? = nil,
+        mirrorFrontPhotos: Bool = true,
+        suppressShutterSound: Bool = false
+    ) throws(ShootStartError) {
         guard runTask == nil, state.canStart else { throw .busy }
         if let available = availableStorage() {
             let required = configuration.estimatedBytes + Self.storageHeadroom
@@ -76,10 +86,12 @@ final class ShootEngine {
         stopReason = .stoppedByUser
         lastError = nil
         consecutiveSaveFailures = 0
-        let request = CaptureRequest(prioritizeSpeed: configuration.prioritizesSpeed, mirrorFrontPhotos: mirrorFrontPhotos)
+        let request = CaptureRequest(prioritizeSpeed: configuration.prioritizesSpeed, mirrorFrontPhotos: mirrorFrontPhotos,
+                                     suppressShutterSound: suppressShutterSound)
         state = .idle
+        targetSessionID = sessionID
         runTask = Task { [self] in
-            await run(configuration, request: request)
+            await run(configuration, continuing: sessionID, request: request)
         }
     }
 
@@ -98,6 +110,8 @@ final class ShootEngine {
     func cameraInterrupted(_ reason: String) {
         guard runTask != nil else { return }
         pendingPause = .cameraInterrupted(reason)
+        // Don't sit out a long interval looking "shooting": reach the pause gate now.
+        if case .shooting = state { sleepTask?.cancel() }
     }
 
     func cameraInterruptionEnded() {
@@ -121,49 +135,73 @@ final class ShootEngine {
 
     // MARK: Loop
 
-    private func run(_ configuration: ShootConfiguration, request: CaptureRequest) async {
+    private func run(_ configuration: ShootConfiguration, continuing: UUID?, request: CaptureRequest) async {
         var summary = ShootSummary(sessionID: nil, captured: 0, failed: 0, elapsed: .zero, endReason: .stoppedByUser)
         let elapsed = await clock.measure {
-            summary = await runBody(configuration, request: request)
+            summary = await runBody(configuration, continuing: continuing, request: request)
         }
         summary = ShootSummary(sessionID: summary.sessionID, captured: summary.captured, failed: summary.failed,
-                               elapsed: elapsed, endReason: summary.endReason)
+                               elapsed: elapsed, endReason: summary.endReason,
+                               continued: summary.continued, sessionPhotoCount: summary.sessionPhotoCount)
         runTask = nil
+        targetSessionID = nil
         state = .finished(summary)
-        feedback.shootFinished()
+        feedback.shootFinished(summary)
         Log.shoot.info("finished: captured=\(summary.captured) failed=\(summary.failed) reason=\(String(describing: summary.endReason), privacy: .public)")
     }
 
-    private func runBody(_ configuration: ShootConfiguration, request: CaptureRequest) async -> ShootSummary {
-        // Countdown. The session is created only after it, so a cancelled countdown leaves nothing.
+    private func runBody(_ configuration: ShootConfiguration, continuing: UUID?, request: CaptureRequest) async -> ShootSummary {
+        // Countdown. Nothing is written until it ends, so a cancelled countdown leaves no trace.
         var remaining = Int(configuration.startDelay.totalSeconds.rounded())
+        if remaining > 0 { feedback.countdownStarted(seconds: remaining) }
         while remaining > 0, !stopRequested {
             state = .countdown(remaining: remaining)
             feedback.countdownTick(remaining)
             await interruptibleSleep(.seconds(1))
             remaining -= 1
         }
+        let isContinuing = continuing != nil
         if stopRequested {
-            return ShootSummary(sessionID: nil, captured: 0, failed: 0, elapsed: .zero, endReason: stopReason)
+            return ShootSummary(sessionID: nil, captured: 0, failed: 0, elapsed: .zero, endReason: stopReason, continued: isContinuing)
         }
 
-        let session: Session
+        // Resolve the target session and open a run on it.
+        let sessionID: UUID
+        let run: RunToken
+        var nextSequence: Int
+        let startedAt = Date.now
+        var createdSessionID: UUID?
         do {
-            session = try await store.createSession(configuration: configuration)
+            if let continuing {
+                guard await store.session(continuing) != nil else {
+                    return ShootSummary(sessionID: nil, captured: 0, failed: 0, elapsed: .zero, endReason: .sessionDeleted, continued: true)
+                }
+                sessionID = continuing
+                nextSequence = try await store.nextSequence(for: continuing)
+            } else {
+                sessionID = try await store.createSession(configuration: configuration).id
+                createdSessionID = sessionID
+                targetSessionID = sessionID
+                nextSequence = 1
+            }
+            run = try await store.beginRun(sessionID, configuration: configuration, startedAt: startedAt)
         } catch {
             lastError = error.localizedDescription
-            Log.shoot.error("create session failed: \(error.localizedDescription, privacy: .public)")
-            let reason: ShootSummary.EndReason = PhotoFileStore.isDiskFull(error) ? .storageFull : .stoppedByUser
-            return ShootSummary(sessionID: nil, captured: 0, failed: 0, elapsed: .zero, endReason: reason)
+            Log.shoot.error("open run failed: \(error.localizedDescription, privacy: .public)")
+            // Never leave an empty phantom shoot behind.
+            if let createdSessionID { try? await store.deleteSession(createdSessionID) }
+            let reason: ShootSummary.EndReason = if PhotoFileStore.isDiskFull(error) { .storageFull }
+                else if case SessionStoreError.sessionNotFound = error { .sessionDeleted }
+                else { .tooManyFailures }
+            return ShootSummary(sessionID: nil, captured: 0, failed: 0, elapsed: .zero, endReason: reason, continued: isContinuing)
         }
-        feedback.shootStarted()
+        feedback.shootStarted(target: configuration.shotCount)
 
-        var progress = ShotProgress(sessionID: session.id, startedAt: .now, target: configuration.shotCount)
+        var progress = ShotProgress(sessionID: sessionID, startedAt: startedAt, target: configuration.shotCount)
         self.progress = progress
         var endReason: ShootSummary.EndReason = .countReached
         var consecutiveFailures = 0
-        var nextSequence = 1
-        let directory = store.directory(for: session.id)
+        let directory = store.directory(for: sessionID)
         let store = store
         let fileStore = fileStore
 
@@ -176,10 +214,12 @@ final class ShootEngine {
                 if stopRequested { endReason = stopReason; break }
                 if let reason = pendingPause {
                     state = .paused(progress, reason: reason)
+                    feedback.shootPaused()
                     await withCheckedContinuation { pauseGate = $0 }
                     pauseGate = nil
                     progress = self.progress ?? progress
                     if stopRequested { endReason = stopReason; break }
+                    feedback.shootResumed()
                     state = .shooting(progress)
                 }
                 if progress.isComplete { break }
@@ -206,9 +246,10 @@ final class ShootEngine {
                     nextSequence += 1
                     progress.captured += 1
                     savesInFlight += 1
-                    feedback.shotCaptured(sequence)
+                    feedback.photoCaptured(count: progress.captured, target: progress.target,
+                                           shutterSoundSuppressed: photo.shutterSoundSuppressed)
                     group.addTask { [self] in
-                        let outcome = await Self.save(photo, sequence: sequence, sessionID: session.id, directory: directory,
+                        let outcome = await Self.save(photo, sequence: sequence, sessionID: sessionID, directory: directory,
                                                       fileStore: fileStore, store: store)
                         await self.account(outcome)
                     }
@@ -249,10 +290,25 @@ final class ShootEngine {
 
         progress = self.progress ?? progress
         self.progress = nil
-        try? await store.endSession(session.id)
+        let runEndedAt = Date.now
         if progress.captured == 0 {
-            try? await store.deleteSession(session.id)
+            // Nothing saved: a new session disappears; a continued one is left exactly as it was.
+            if isContinuing {
+                try? await store.abandonRun(run)
+            } else {
+                try? await store.deleteSession(sessionID)
+            }
+        } else {
+            do {
+                try await store.finishRun(run, endedAt: runEndedAt)
+            } catch {
+                // The photos are safe; only run bookkeeping failed. `reconcile` closes the
+                // run on next launch from `activeRunStartedAt`.
+                lastError = error.localizedDescription
+                Log.shoot.error("finish run failed: \(error.localizedDescription, privacy: .public)")
+            }
         }
+        let sessionPhotoCount = progress.captured == 0 ? nil : await store.session(sessionID)?.photoCount
         if stopRequested {
             switch stopReason {
             case .storageFull, .sessionDeleted, .tooManyFailures: endReason = stopReason
@@ -260,11 +316,13 @@ final class ShootEngine {
             }
         }
         return ShootSummary(
-            sessionID: progress.captured == 0 ? nil : session.id,
+            sessionID: progress.captured == 0 ? nil : sessionID,
             captured: progress.captured,
             failed: progress.failed,
             elapsed: .zero,
-            endReason: endReason
+            endReason: endReason,
+            continued: isContinuing,
+            sessionPhotoCount: sessionPhotoCount
         )
     }
 
@@ -337,21 +395,24 @@ final class ShootEngine {
                 id: UUID(), sequence: sequence, capturedAt: photo.capturedAt,
                 fileName: files.fileName, thumbnailFileName: files.thumbnailFileName,
                 pixelWidth: photo.pixelSize.width, pixelHeight: photo.pixelSize.height,
-                cameraPosition: photo.cameraPosition, lensLabel: photo.lensLabel
+                cameraPosition: photo.cameraPosition, lensLabel: photo.lensLabel,
+                lensDisplayFactor: photo.lensDisplayFactor
             )
             do {
                 try await store.append(record, to: sessionID)
-            } catch SessionStoreError.sessionNotFound {
-                // The session was deleted while this save was in flight: remove what we
-                // just wrote so the next launch cannot resurrect the session from files.
+            } catch {
+                // The manifest doesn't know this photo: remove the files, or the next launch's
+                // reconcile would adopt a photo the run reported as failed.
                 let photosDir = PhotoFileStore.photosDirectory(in: directory)
                 let thumbsDir = PhotoFileStore.thumbnailsDirectory(in: directory)
                 try? FileManager.default.removeItem(at: photosDir.appending(path: files.fileName))
                 try? FileManager.default.removeItem(at: thumbsDir.appending(path: files.thumbnailFileName))
-                if (try? FileManager.default.contentsOfDirectory(atPath: photosDir.path(percentEncoded: false)))?.isEmpty ?? true {
+                // Deleted mid-run: don't let an empty folder resurrect the session.
+                if case SessionStoreError.sessionNotFound = error,
+                   (try? FileManager.default.contentsOfDirectory(atPath: photosDir.path(percentEncoded: false)))?.isEmpty ?? true {
                     try? FileManager.default.removeItem(at: directory)
                 }
-                throw SessionStoreError.sessionNotFound(sessionID)
+                throw error
             }
             return .saved(record)
         } catch {

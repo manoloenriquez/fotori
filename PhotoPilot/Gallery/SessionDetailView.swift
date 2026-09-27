@@ -40,8 +40,8 @@ struct SessionDetailView: View {
         }
         .fullScreenCover(isPresented: $reviewing) {
             if let session {
-                PhotoReviewView(session: session) {
-                    favoritesOnly = true
+                PhotoReviewView(session: session, onViewFavorites: { favoritesOnly = true }) {
+                    environment.beginContinue(session.id)
                 }
             }
         }
@@ -100,6 +100,7 @@ struct SessionDetailView: View {
 
     private func headerLine(_ session: Session) -> String {
         var parts = ["\(session.photoCount) photo\(session.photoCount == 1 ? "" : "s")"]
+        if session.reviewedCount > 0, session.reviewedCount < session.photoCount { parts.append("\(session.reviewedCount) reviewed") }
         if session.favoriteCount > 0 { parts.append("\(session.favoriteCount) favorite\(session.favoriteCount == 1 ? "" : "s")") }
         if session.markedForDeletionCount > 0 { parts.append("\(session.markedForDeletionCount) to delete") }
         return parts.joined(separator: " · ")
@@ -146,26 +147,54 @@ struct SessionDetailView: View {
         }
     }
 
+    /// Review and Continue Shoot are the two things you do with a shoot. Whichever is the
+    /// natural next step is the accent capsule: review while photos are undecided, then
+    /// taking more once everything has been reviewed.
     private func reviewAction(_ session: Session) -> some View {
-        Button {
-            reviewing = true
-        } label: {
-            Label(reviewTitle(session), systemImage: "rectangle.stack")
-                .font(.headline)
-                .foregroundStyle(Theme.onAccent)
-                .padding(.horizontal, Theme.Space.xl)
-                .frame(minHeight: 50)
-                .background(Theme.brandAccent, in: Capsule())
+        let needsReview = session.undecidedCount > 0
+        return HStack(spacing: Theme.Space.m) {
+            actionCapsule(needsReview ? "Continue Shoot" : "Summary",
+                          symbol: needsReview ? "camera" : "checkmark.circle",
+                          prominent: false,
+                          identifier: needsReview ? "grid.continue" : "grid.review") {
+                if needsReview { environment.beginContinue(session.id) } else { reviewing = true }
+            }
+            .disabled(needsReview && environment.shoot.state.isActive)
+            actionCapsule(needsReview ? reviewTitle(session) : "Continue Shoot",
+                          symbol: needsReview ? "rectangle.stack" : "camera",
+                          prominent: true,
+                          identifier: needsReview ? "grid.review" : "grid.continue") {
+                if needsReview { reviewing = true } else { environment.beginContinue(session.id) }
+            }
+            .disabled(!needsReview && environment.shoot.state.isActive)
         }
-        .buttonStyle(.pressable)
-        .accessibilityIdentifier("grid.review")
+        .padding(.horizontal, Theme.Space.l)
         .padding(.bottom, Theme.Space.m)
         .transition(.opacity)
     }
 
+    private func actionCapsule(_ title: String, symbol: String, prominent: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(prominent ? Theme.onAccent : Theme.textPrimary)
+                .padding(.horizontal, Theme.Space.l)
+                .frame(minHeight: 50)
+                .frame(maxWidth: prominent ? .infinity : nil)
+                .background {
+                    if prominent { Capsule().fill(Theme.brandAccent) } else { Capsule().fill(.regularMaterial) }
+                }
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// "Review 50 photos" for a fresh shoot, "Review 25 new photos" after Continue Shoot.
     private func reviewTitle(_ session: Session) -> String {
-        let undecided = session.photos.count { !$0.isFavorite && !$0.isMarkedForDeletion }
-        return undecided == session.photoCount ? "Review \(session.photoCount) photos" : "Continue review"
+        let undecided = session.undecidedCount
+        return undecided == session.photoCount ? "Review \(undecided) photos" : "Review \(undecided) new"
     }
 
     private func selectionBar(_ session: Session, visible: [SessionPhoto]) -> some View {

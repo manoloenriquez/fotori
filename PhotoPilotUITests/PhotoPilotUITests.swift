@@ -88,4 +88,48 @@ final class PhotoPilotUITests: XCTestCase {
         if confirm.waitForExistence(timeout: 3) { confirm.tap() }
         XCTAssertTrue(app.buttons["grid.review"].waitForExistence(timeout: 5))
     }
+
+    /// Shoot → review a few → Continue Shoot → the same shoot grows and review offers only the new photos.
+    @MainActor
+    func testContinueShootAppendsToTheSameShoot() {
+        app.buttons["shoot.delay"].tap()
+        app.buttons["Off"].firstMatch.tap()
+        app.buttons["shoot.interval"].tap()
+        app.buttons["Fast"].firstMatch.tap()
+        app.buttons["shoot.shots"].tap()
+        app.buttons["10"].firstMatch.tap()
+        app.buttons["shoot.start"].tap()
+
+        let header = app.staticTexts["grid.header"]
+        XCTAssertTrue(header.waitForExistence(timeout: 30))
+        XCTAssertTrue(header.label.hasPrefix("10 photos"))
+
+        // Review three, then leave the review.
+        app.buttons["grid.review"].tap()
+        XCTAssertTrue(app.buttons["review.keep"].waitForExistence(timeout: 5))
+        app.buttons["review.keep"].tap()
+        app.buttons["review.favorite"].tap()
+        app.buttons["review.keep"].tap()
+        app.buttons["review.close"].tap()
+
+        // Continue Shoot: back on the camera, adding to this shoot.
+        let continueButton = app.buttons["grid.continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
+        continueButton.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "continue.pill").firstMatch.waitForExistence(timeout: 5))
+        app.buttons["shoot.start"].tap()
+
+        // The same shoot reopens with 20 photos; earlier decisions are kept.
+        let grown = NSPredicate(format: "label BEGINSWITH '20 photos'")
+        expectation(for: grown, evaluatedWith: app.staticTexts["grid.header"])
+        waitForExpectations(timeout: 30)
+        XCTAssertTrue(app.staticTexts["grid.header"].label.contains("3 reviewed"))
+        XCTAssertTrue(app.buttons["grid.review"].label.contains("17 new"))
+
+        // Review resumes on the first undecided photo.
+        app.buttons["grid.review"].tap()
+        let progress = app.staticTexts["review.progress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        XCTAssertEqual(progress.label, "4 / 20")
+    }
 }

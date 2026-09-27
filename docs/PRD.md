@@ -1,6 +1,6 @@
 # PhotoPilot — Product Requirements Document
 
-**Status:** v0.1, first milestone built and verified on the iOS simulator. Real-camera paths not yet run on hardware.
+**Status:** v0.2 — v0.1 plus tripod-distance shooting, shoot feedback and Continue Shoot, built and verified on the iOS simulator (see `docs/V0.2_TRIPOD_DESIGN.md` for the reasoning). Real-camera paths not yet run on hardware.
 **Last updated:** 2026-09-27
 **Audience:** coding agents and contributors. Read this, then `AGENTS.md` and `docs/ARCHITECTURE.md`, before changing anything.
 
@@ -42,8 +42,9 @@ When in tension: fewer controls over more; familiar iOS patterns over novel ones
 
 The two signature interactions, which get the most design care:
 
-1. **Starting and managing a shoot.** Launch → camera is the default screen → pick a preset or adjust Delay / Interval / Shots → Start → countdown → automatic captures with a live counter → shoot ends at the count or on Stop → session opens.
+1. **Starting and managing a shoot from a distance.** Launch → camera is the default screen → pick a preset or adjust Delay / Interval / Shots → Start → walk into frame during the countdown → automatic captures → DONE → the shoot opens. The user is usually 2–5 m away and, with the rear camera, **the screen faces away from them** — so what they *hear* matters as much as what the screen shows.
 2. **Reviewing a large shoot fast.** Open session → Review → swipe or tap Reject / Favorite / Keep per photo, undo freely → completion summary → export favorites, delete rejects.
+3. **Taking another set.** From the shoot or the review summary → Continue Shoot → camera with the last settings and framing restored → new photos join the same shoot → review picks up at the first new photo.
 
 ---
 
@@ -76,8 +77,8 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 |---|---|---|
 | Delay: Off / 3 / 5 / 10 s / custom 1–60 s | ✅ | |
 | Interval: Fast / 0.5 / 1 / 2 / 3 / 5 s / custom 0.5–60 s | ✅ | Start-to-start; capture latency is subtracted from the wait. |
-| Shots: 10 / 25 / 50 / 100 / Unlimited / custom 1–1000 | ✅ | Default 3 s · 1 s · 25. |
-| Presets Quick / Outfit / Travel / Custom | ✅ | Quick 3 s·0.5 s·25; Outfit 5 s·1 s·50; Travel 10 s·2 s·25. Editing any value shows Custom. |
+| Shots: 10 / 25 / 50 / 100 / Unlimited / custom 1–1000 | ✅ | Fresh-install default **10 s · 1 s · 25** (v0.2: 3 s was too short to put the phone down, walk 3–5 m and pose). Existing users keep their saved values. Unlimited is listed last; its footnote says it runs until Stop. |
+| Presets Quick / Outfit / Travel / Custom | ✅ | Quick 3 s·0.5 s·25 (arm's length); Outfit 10 s·1 s·50; Travel 10 s·2 s·25. Editing any value shows Custom. |
 | Explicit state machine | ✅ | `idle → countdown → shooting ⇄ paused → finishing → finished`. |
 | Impossible to run two shoots at once | ✅ | One task slot; `start()` throws `.busy`. |
 | Stop lets the in-flight capture finish and save | ✅ | Run task is never cancelled; only the sleep is. |
@@ -86,14 +87,14 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 | Backgrounding ends the shoot and drains saves | ✅ | Inside a background task. `.inactive` (banners, Control Center) is ignored. |
 | Abort after 3 consecutive capture or save failures; disk-full; session deleted mid-shoot | ✅ | Each ends with a clear reason. |
 | Storage check before start | ✅ | Needs the estimate plus 200 MB headroom. |
-| Countdown sound + haptics, both toggleable | ✅ | System sounds respect the silent switch. The per-shot shutter sound is iOS's and cannot be suppressed. |
+| Shoot feedback (see 3.7) | ✅ | No haptics during countdown or capture — the phone is on a tripod. |
 | Screen stays awake on the camera | ✅ | |
 
 ### 3.3 Sessions and storage
 | Requirement | Status | Notes |
 |---|---|---|
 | Each shoot becomes a session; nothing auto-exported | ✅ | |
-| Library of sessions, grouped by day, with cover photo | ✅ | |
+| Library of sessions, grouped by day, with cover photo | ✅ | Default titles use the time of day ("Photoshoot — 9:42 PM"); the day grouping already shows the date. Continue Shoot never renames. |
 | Rename, delete, shoot info (counts, duration, storage, settings used) | ✅ | |
 | Photos as files in the app container, metadata in JSON | ✅ | `Application Support/Sessions/<uuid>/{manifest.json, photos/, thumbs/}`. |
 | Crash-safe persistence | ✅ | Write photo → thumb → manifest; delete files → manifest; `reconcile` on load adopts orphans, drops missing, regenerates/prunes thumbnails, quarantines corrupt manifests. |
@@ -109,7 +110,7 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 | Momentum-based decisions, subtle tilt, calm exits, haptics | ✅ | Apple's projection function on release velocity. |
 | Undo without confirmation dialogs | ✅ | Toast "Photo rejected · Undo". Decisions persist immediately and in order. |
 | Progress "47 / 163" + thin progress line | ✅ | |
-| Resume a half-finished review | ✅ | Existing favorite/reject flags count as decided. |
+| Resume a half-finished review | ✅ | Every decision is persisted (`reviewedAt`, including Keep). Review visits undecided photos only, wherever they are, so after Continue Shoot it starts on the first new photo. Position reads "decided + 1 / total". |
 | Completion summary: favorites / kept / rejected, then View favorites, Export favorites, Delete rejected, Return | ✅ | Only permanent deletion asks for confirmation (setting). |
 
 ### 3.5 Export
@@ -124,11 +125,43 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 | Requirement | Status |
 |---|---|
 | Camera: default camera, remember last lens, format, resolution, grid, mirror front | ✅ |
-| Shoot: current defaults shown, countdown sounds, haptics | ✅ (values are edited on the camera screen, not in Settings) |
+| Shoot feedback: Voice guidance, Shoot sounds (two toggles, both on by default) | ✅ |
+| General: Haptics (UI only) | ✅ |
 | Gallery: open session after shoot, confirm deletion | ✅ |
 | Storage: used, manage, delete all | ✅ |
 | About: version, privacy statement | ✅ |
 | One-screen onboarding, no account | ✅ |
+
+### 3.7 Distance shooting and feedback (v0.2)
+| Requirement | Status | Notes |
+|---|---|---|
+| No "Tripod Mode": the active shoot *is* the distance view | ✅ | Tab bar, presets, values, lens selector and top controls disappear on Start. |
+| Countdown: huge numeral + GET READY on the viewfinder; plate below with shots and pace | ✅ | |
+| Shooting: status word, ~100 pt count / target, time left, Stop with progress ring | ✅ | Unlimited: "Tap Stop to finish". |
+| States colour-coded: countdown accent, shooting red, paused amber, done green, stopped red | ✅ | |
+| Status rotates upright for a landscape-mounted phone | 🔶 | `MountOrientation` from device orientation; in landscape the plate moves onto the viewfinder. Needs a device to rotate. |
+| Capture pulse: soft edge ring after each photo, **rear camera only**, never a flash | ✅ | Front camera would light the subject and shift exposure. |
+| Completion: DONE · N photos ("N more · M in this shoot" after Continue) held 4 s, then opens the shoot if the setting is on | ✅ | "Done" or "View shoot" act immediately. |
+| Shoot-ending failure: SHOOT STOPPED · plain reason · N saved; never auto-opens | ✅ | Storage full / Camera stopped working / The shoot was deleted. |
+| Interruption: PAUSED immediately (the interval sleep is cancelled), spoken, Resume / Stop | ✅ | Pause is not a user control; it only appears when the system pauses the camera. |
+| Voice: "Starting in N seconds" (delay ≥ 5 s), "Halfway" (≥ 20 shots), "Five left" (≥ 15), every 25 for Unlimited, "Done. N photos." / "Stopped. N photos." / "Shoot stopped. <reason>." / "Paused." / "Resuming." | ✅ | Pure rules in `ShootCues`, unit-tested. |
+| Sounds: beeps on 3-2-1, start tone, done / stopped tones | ✅ | Generated in memory; no bundled assets. |
+| Audible with the ringer switch off | ✅ | Playback audio session mixed with other audio. The user started a hands-free shoot and cannot see the phone; both toggles are in Settings. |
+| Capture tick **replaces** the system shutter where iOS allows suppression; where it doesn't (e.g. Japan, Korea) the system shutter plays and nothing is added | 🔶 | `isShutterSoundSuppressionSupported` check per capture; never two sounds per photo. Needs a device. |
+| First-shoot hint on the viewfinder ("After you tap Start you'll have 10 s…") until the first shoot saves photos | ✅ | |
+
+### 3.8 Continue Shoot (v0.2)
+| Requirement | Status | Notes |
+|---|---|---|
+| Continue from the shoot's grid and from the review summary | ✅ | Grid: [Continue Shoot] + [Review N new] while photos are undecided; [Summary] + [Continue Shoot] once all are reviewed. |
+| Camera restores the last run's delay / interval / shots (editable) | ✅ | |
+| Camera restores side and exact zoom of the last photo | 🔶 | Numeric `lensDisplayFactor` per photo. Not exposure or focus. |
+| "Adding to <shoot>" pill with ✕ to start a new shoot instead | ✅ | |
+| New photos append to the same shoot, numbered after the highest sequence on disk; earlier photos and decisions untouched | ✅ | |
+| A continued run that saves nothing leaves the shoot exactly as it was | ✅ | `abandonRun` restores configuration and run count. |
+| The target shoot cannot be deleted while a shoot is writing to it, including during the countdown | ✅ | |
+| Duration = time spent shooting across runs, not the gap between them | ✅ | |
+| No separate "run" model | ✅ | Decision: two optional scalars on `Session` solve duration and settings; add a run record only when a feature needs per-run data. |
 
 ---
 
@@ -156,7 +189,9 @@ Full detail in `docs/ARCHITECTURE.md` and `AGENTS.md`.
 - `PhotoCapturing` is the seam between the shoot loop and the camera. `SimulatedPhotoCapturer` (DEBUG + simulator only) makes the full loop testable without hardware.
 - `ShootEngine` (main-actor, `@Observable`) is the single owner of shoot state. Any future trigger (Watch remote, voice) must call its `start` / `stop`.
 - `SessionStore` (actor) owns manifests; `PhotoFileStore` does byte I/O off the main actor; `SessionLibrary` is the UI cache fed by store events.
-- Data model: `Session { id, title, createdAt, endedAt, configuration, photos, schemaVersion }` and `SessionPhoto { id, sequence, capturedAt, fileName, thumbnailFileName, pixelWidth, pixelHeight, cameraPosition, lensLabel, isFavorite, isMarkedForDeletion, exportedAssetIdentifier }`. New fields must be optional so old manifests still decode.
+- Data model: `Session { id, title, createdAt, endedAt, configuration (latest run), photos, schemaVersion, shootingSeconds?, runCount?, activeRunStartedAt? }` and `SessionPhoto { id, sequence, capturedAt, fileName, thumbnailFileName, pixelWidth, pixelHeight, cameraPosition, lensLabel, lensDisplayFactor?, isFavorite, isMarkedForDeletion, exportedAssetIdentifier?, reviewedAt? }`. New fields must be **Optional** (synthesized `Codable` only tolerates missing keys for optionals) so old manifests still decode; `schemaVersion` stays 1.
+- Feedback: `ShootEngine` reports events to a `ShootFeedback`; `ShootCues` (pure) decides what is said or played; `ShootAnnouncer` plays it. Any future trigger (Watch, voice, Bluetooth remote) goes through `ShootEngine.start(_:continuing:…)` / `stop()`.
+- Scale (measured on the simulator, 1 000-photo session): manifest ≈ 270 KB, append ≈ 4 ms each, load 27 ms, deleting 500 photos 0.15 s.
 - Swift 6, strict concurrency, main-actor-by-default app target. iOS 18+, iPhone only, portrait UI.
 
 ---
@@ -178,10 +213,11 @@ Gate: **no AI features until the full loop is signed off on a physical iPhone.**
 | Next | Item |
 |---|---|
 | 1 | Device pass of `docs/DEVICE_TESTING.md`; fix what hardware reveals (orientation, lens presets, interval sustainability, memory over 200 shots). |
-| 2 | Flash and level indicator. Dynamic Type at accessibility sizes and a VoiceOver walkthrough. |
-| 3 | **Phase 7 — Smart gallery** (technical quality only). `SmartPhotoAnalyzer` producing sharpness, exposure, face/eyes-open, person detected, perceptual hash; runs after capture, never blocks the camera. Scores stored as optional `SessionPhoto` fields. |
-| 4 | **Moments:** cluster near-identical sequential frames (Vision feature prints + capture-time proximity), show a recommended best frame with alternatives underneath ("183 photos → 24 moments"). Never cluster unrelated images aggressively. |
-| 5 | **Best-shot ranking** from measurable criteria only. Show ranked picks, not fake-precision scores. |
+| 2 | **Stop and start from a distance:** `AVCaptureEventInteraction` (iOS 17.2+) so a cheap Bluetooth camera remote (it sends volume-up) or the volume buttons can start and stop a shoot through `ShootEngine`. Official API; needs device verification. |
+| 3 | Flash and level indicator. Dynamic Type at accessibility sizes and a VoiceOver walkthrough. |
+| 4 | **Phase 7 — Smart gallery** (technical quality only). `SmartPhotoAnalyzer` producing sharpness, exposure, face/eyes-open, person detected, perceptual hash; runs after capture, never blocks the camera. Scores stored as optional `SessionPhoto` fields. |
+| 5 | **Moments:** cluster near-identical sequential frames (Vision feature prints + capture-time proximity), show a recommended best frame with alternatives underneath ("183 photos → 24 moments"). Never cluster unrelated images aggressively. |
+| 6 | **Best-shot ranking** from measurable criteria only. Show ranked picks, not fake-precision scores. |
 | Later | Smart framing guidance ("Move left", "Step back", "Perfect framing"), pose coach cards ("Pose 2/6 · Turn left") with speech, couples and group modes, Apple Watch remote, StoreKit 2 `FeatureGate` for Pro features. |
 
 **Ethics rule for all intelligence features:** score technical quality only. Never score attractiveness, body shape, beauty, ethnicity or gender presentation. Guidance reads like a photographer, not a model (no "AI score 84", no confidence percentages).
@@ -192,6 +228,7 @@ Gate: **no AI features until the full loop is signed off on a physical iPhone.**
 
 - Final product name (PhotoPilot vs. Posely) and a real app icon.
 - Which features become Pro, and the pricing model.
-- Whether "Unlimited" should become the default shot count (the owner briefly preferred run-until-Stop, then restored Shots).
+- Whether "Unlimited" should become the default shot count (the owner briefly preferred run-until-Stop, then restored Shots). v0.2 keeps 25: Unlimited always needs a walk back to stop until a remote exists.
+- Whether 10 s is the right first-time delay — validate with Scenarios A and B in `docs/DEVICE_TESTING.md`.
 - iPad support (currently iPhone only).
 - GitHub remote and TestFlight timing.

@@ -29,7 +29,9 @@ The app target is main-actor by default. Off-main work is explicit:
 1. `start()` succeeds only from `.idle` or `.finished`; there is one run task.
 2. The run task is never cancelled. `stop()` sets a flag and cancels the current sleep only.
 3. Saves run in a task group with at most 3 in flight; the loop waits for a slot before capturing again.
-4. `sequence` is assigned at capture time on the main actor, so manifest order is capture order.
+4. `sequence` is assigned at capture time on the main actor, so manifest order is capture order. A continued run starts from `SessionStore.nextSequence`, which also looks at files on disk; `append` rejects duplicates.
+5. Every run is bracketed by `beginRun` (persists configuration, run count, `activeRunStartedAt`) and `finishRun` or, if nothing was saved, `abandonRun`. A crash in between is repaired by `reconcile`.
+6. `targetSessionID` is set from `start()` until the run ends; the UI refuses to delete that session.
 
 ## Reserved extension points (not built)
 - `PhotoAnalyzing` (Phase 7): an actor that reads photo files through `SessionStore` and writes technical-quality scores, perceptual hashes and cluster ids back as optional `SessionPhoto` fields.

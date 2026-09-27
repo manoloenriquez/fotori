@@ -33,9 +33,9 @@ import Testing
         #expect(review.keepCount == 1)
         #expect(review.deleteCount == 1)
         #expect(review.favoriteCount == 1)
-        #expect(review.flags(for: photos[0].id) == .init(isFavorite: false, isMarkedForDeletion: false))
-        #expect(review.flags(for: photos[1].id) == .init(isFavorite: false, isMarkedForDeletion: true))
-        #expect(review.flags(for: photos[2].id) == .init(isFavorite: true, isMarkedForDeletion: false))
+        #expect(review.flags(for: photos[0].id) == .init(isFavorite: false, isMarkedForDeletion: false, isReviewed: true))
+        #expect(review.flags(for: photos[1].id) == .init(isFavorite: false, isMarkedForDeletion: true, isReviewed: true))
+        #expect(review.flags(for: photos[2].id) == .init(isFavorite: true, isMarkedForDeletion: false, isReviewed: true))
         #expect(review.idsToDelete == [photos[1].id])
     }
 
@@ -47,7 +47,7 @@ import Testing
         #expect(review.undo() == photos[1].id)
         #expect(review.current == photos[1].id)
         #expect(review.decision(for: photos[1].id) == nil)
-        #expect(review.flags(for: photos[1].id) == .init(isFavorite: false, isMarkedForDeletion: false))
+        #expect(review.flags(for: photos[1].id) == .init(isFavorite: false, isMarkedForDeletion: false, isReviewed: false))
         #expect(review.undo() == photos[0].id)
         #expect(review.current == photos[0].id)
         #expect(review.decidedCount == 0)
@@ -87,7 +87,7 @@ import Testing
         let fresh = [photo(3)]
         review = ReviewSession(photos: fresh)
         review.decide(.keep)
-        #expect(review.flags(for: fresh[0].id) == .init(isFavorite: false, isMarkedForDeletion: false))
+        #expect(review.flags(for: fresh[0].id) == .init(isFavorite: false, isMarkedForDeletion: false, isReviewed: true))
     }
 
     @Test func favoriteThenUndoRestoresOriginalFlags() {
@@ -96,8 +96,8 @@ import Testing
         #expect(review.current == photos[1].id)
         review.decide(.favorite)
         review.undo()
-        #expect(review.flags(for: photos[1].id) == .init(isFavorite: false, isMarkedForDeletion: false))
-        #expect(review.flags(for: photos[0].id) == .init(isFavorite: false, isMarkedForDeletion: true))
+        #expect(review.flags(for: photos[1].id) == .init(isFavorite: false, isMarkedForDeletion: false, isReviewed: false))
+        #expect(review.flags(for: photos[0].id) == .init(isFavorite: false, isMarkedForDeletion: true, isReviewed: true))
     }
 
     @Test func emptySessionIsComplete() {

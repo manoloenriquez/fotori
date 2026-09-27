@@ -44,6 +44,7 @@ final class CameraModel {
     @ObservationIgnored private var preferredPosition: CameraPosition
     @ObservationIgnored private var isConfigured = false
     @ObservationIgnored private var hasRequestedAccess = false
+    @ObservationIgnored private var pendingZoom: Double?
 
     init(engine: CameraEngine, preferredPosition: CameraPosition = .back) {
         self.engine = engine
@@ -113,6 +114,27 @@ final class CameraModel {
             }
         }
         await engine.start()
+        if let zoom = pendingZoom {
+            pendingZoom = nil
+            try? await engine.setDisplayZoom(zoom)
+        }
+    }
+
+    /// Continue Shoot: restore camera side and zoom. No-op when the camera isn't running
+    /// (simulator, permission denied); the shoot still continues with the current camera.
+    func restore(position: CameraPosition, displayZoom: Double?) async {
+        guard isConfigured else {
+            // Not running yet (permission primer, first launch): apply once it is.
+            preferredPosition = position
+            pendingZoom = displayZoom
+            return
+        }
+        do {
+            try await engine.restore(position: position, displayZoom: displayZoom)
+            preferredPosition = position
+        } catch {
+            Log.camera.error("restore failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Called from the primer's button: prompts, then configures.

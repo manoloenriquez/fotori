@@ -253,6 +253,17 @@ actor CameraEngine: PhotoCapturing {
         return CGFloat(min(max(native, minNative), max(minNative, maxNative)))
     }
 
+    /// Continue Shoot: return to the camera side and display zoom of the shoot's last photo.
+    func restore(position target: CameraPosition, displayZoom: Double?) throws {
+        guard isConfigured else { throw CameraError.notConfigured }
+        if target != position, CameraDevices.hasCamera(at: target) {
+            try switchCamera()
+        }
+        if let displayZoom {
+            try setDisplayZoom(displayZoom)
+        }
+    }
+
     // MARK: Focus and exposure
 
     /// Tap: single-shot focus and exposure at the point, Apple-Camera style; the device
@@ -347,6 +358,9 @@ actor CameraEngine: PhotoCapturing {
         settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
         settings.photoQualityPrioritization = request.prioritizeSpeed ? .speed : .balanced
         if photoOutput.supportedFlashModes.contains(.off) { settings.flashMode = .off }
+        // Setting this when unsupported throws inside capturePhoto, so always check first.
+        let suppressShutter = request.suppressShutterSound && photoOutput.isShutterSoundSuppressionSupported
+        if suppressShutter { settings.isShutterSoundSuppressionEnabled = true }
 
         // Orientation follows the physical device at this instant; the UI stays portrait.
         if let coordinator = rotationCoordinator {
@@ -359,14 +373,17 @@ actor CameraEngine: PhotoCapturing {
         }
         _ = device
 
-        let lensLabel = preset(matchingDisplay: currentDisplayZoom)?.label
-            ?? currentDisplayZoom.formatted(.number.precision(.fractionLength(1))) + "×"
+        let displayZoom = currentDisplayZoom
+        let lensLabel = preset(matchingDisplay: displayZoom)?.label
+            ?? displayZoom.formatted(.number.precision(.fractionLength(1))) + "×"
         let position = position
         return await withCheckedContinuation { continuation in
             let processor = PhotoCaptureProcessor(
                 codec: codec,
                 position: position,
                 lensLabel: lensLabel,
+                lensDisplayFactor: displayZoom,
+                shutterSoundSuppressed: suppressShutter,
                 completion: { result in continuation.resume(returning: result) },
                 finished: { [weak self] id in Task { await self?.forget(captureID: id) } }
             )

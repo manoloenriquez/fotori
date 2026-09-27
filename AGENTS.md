@@ -22,6 +22,8 @@ third-party packages.
 - `PhotoPilot/Gallery`, `Export`, `Settings` — SwiftUI features over those three models.
 - `PhotoPilot/DesignSystem` — `Theme` (semantic colours, `Space`/`Radius` scales, fonts, `Haptics` hierarchy, `settle`/`quick`/`flick` springs, `PressableButtonStyle`, `FlowLayout`, `Momentum`) and shared components. Use tokens, never literal colours or arbitrary paddings, in views.
 - Shoot presets (`ShootPreset`) only fill delay/interval/shots; `ShootButton` renders the shoot state machine; parameter sheets are per-value (`ShootParameterSheet`).
+- Distance view: `ShootStatusContent` (pure wording, tested) → `ShootStatusPlate`, `ShootOverlay`, `CapturePulse`, rotated by `MountOrientation`. Feedback: `ShootEngine` → `ShootFeedback` → `ShootCues` (pure, tested) → `ShootAnnouncer`.
+- Continue Shoot: `AppEnvironment.beginContinue(_:)` → `ShootEngine.start(_:continuing:)` → `SessionStore.nextSequence` / `beginRun` / `finishRun` / `abandonRun`. v0.2 reasoning lives in `docs/V0.2_TRIPOD_DESIGN.md`.
 
 ## Commands
 - Regenerate project after adding/removing files: `xcodegen generate`
@@ -37,5 +39,7 @@ third-party packages.
 - Use `url.path(percentEncoded: false)` with `FileManager`; the default `path()` percent-encodes "Application Support" and silently lists nothing (this once dropped every photo on reload).
 - Photo files are the source of truth: `SessionStore.load()` rebuilds manifests from files and deletes derived thumbnails nobody references.
 - UI tests launch with `--ui-testing` for a throwaway sessions root and a private UserDefaults suite (onboarding pre-completed); accessibility identifiers are namespaced (`shoot.*`, `camera.*`, `grid.*`, `review.*`, `export.*`, `toast.action`). Custom controls that use `accessibilityElement(children: .ignore)` must re-add `.isButton` or XCUITest cannot find them.
+- No haptics during a countdown or capture (the phone is on a tripod); shoot audio uses a playback session so it is heard with the ringer off. Never add a per-photo sound where the system shutter already plays (`CapturedPhoto.shutterSoundSuppressed`).
+- A continued run must never create, rename or delete the target session; a run that saves nothing calls `abandonRun`.
 - Camera permission is never requested at launch: `CameraModel` shows a primer (`.permissionNeeded`) and prompts only from its button.
 - Env: none.

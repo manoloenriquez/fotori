@@ -11,6 +11,7 @@ struct PhotoReviewView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let sessionID: UUID
     var onViewFavorites: () -> Void = {}
+    var onContinueShoot: () -> Void = {}
 
     @State private var review: ReviewSession
     @State private var dragOffset: CGSize = .zero
@@ -30,7 +31,8 @@ struct PhotoReviewView: View {
         let message: String
     }
 
-    init(session: Session, onViewFavorites: @escaping () -> Void = {}) {
+    init(session: Session, onViewFavorites: @escaping () -> Void = {}, onContinueShoot: @escaping () -> Void = {}) {
+        self.onContinueShoot = onContinueShoot
         sessionID = session.id
         self.onViewFavorites = onViewFavorites
         _review = State(initialValue: ReviewSession(photos: session.photos))
@@ -249,6 +251,14 @@ struct PhotoReviewView: View {
                         if environment.settings.confirmDeletion { confirmingDelete = true } else { Task { await deleteRejected() } }
                     }
                 }
+                // "None of these are quite right": take another set into the same shoot.
+                completionButton("Continue Shoot", symbol: "camera", identifier: "review.continue") {
+                    Task {
+                        await persistence?.value
+                        dismiss()
+                        onContinueShoot()
+                    }
+                }
                 completionButton("Return to shoot", symbol: "rectangle.grid.3x2", identifier: "review.done") { dismiss() }
             }
             .padding(.horizontal, Theme.Space.xxl)
@@ -342,12 +352,10 @@ struct PhotoReviewView: View {
         persistence = Task {
             await previous?.value
             guard let photo = library.session(sessionID)?.photo(id: id) else { return }
-            if photo.isFavorite != flags.isFavorite {
-                await library.setFavorite(flags.isFavorite, photoIDs: [id], in: sessionID)
-            }
-            if photo.isMarkedForDeletion != flags.isMarkedForDeletion {
-                await library.setMarkedForDeletion(flags.isMarkedForDeletion, photoIDs: [id], in: sessionID)
-            }
+            let onDisk = ReviewFlags(isFavorite: photo.isFavorite, isMarkedForDeletion: photo.isMarkedForDeletion,
+                                     isReviewed: photo.reviewedAt != nil)
+            guard onDisk != flags else { return }
+            await library.setReviewDecision(flags, photoID: id, in: sessionID)
         }
     }
 

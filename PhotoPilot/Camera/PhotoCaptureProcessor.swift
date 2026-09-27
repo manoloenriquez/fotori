@@ -15,16 +15,20 @@ nonisolated final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDe
     private let codec: PhotoCodec
     private let position: CameraPosition
     private let lensLabel: String?
+    private let lensDisplayFactor: Double?
+    private let shutterSoundSuppressed: Bool
     private let completion: Completion
     private let finished: Finished
     private var result: Result<CapturedPhoto, any Error>?
     private var resumed = false
 
-    init(codec: PhotoCodec, position: CameraPosition, lensLabel: String?,
-         completion: @escaping Completion, finished: @escaping Finished) {
+    init(codec: PhotoCodec, position: CameraPosition, lensLabel: String?, lensDisplayFactor: Double?,
+         shutterSoundSuppressed: Bool, completion: @escaping Completion, finished: @escaping Finished) {
         self.codec = codec
         self.position = position
         self.lensLabel = lensLabel
+        self.lensDisplayFactor = lensDisplayFactor
+        self.shutterSoundSuppressed = shutterSoundSuppressed
         self.completion = completion
         self.finished = finished
     }
@@ -52,7 +56,9 @@ nonisolated final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDe
             pixelSize: size,
             capturedAt: .now,
             cameraPosition: position,
-            lensLabel: lensLabel
+            lensLabel: lensLabel,
+            lensDisplayFactor: lensDisplayFactor,
+            shutterSoundSuppressed: shutterSoundSuppressed
         ))
     }
 

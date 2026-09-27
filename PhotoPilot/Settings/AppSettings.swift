@@ -19,7 +19,12 @@ final class AppSettings {
     var shootConfiguration: ShootConfiguration {
         didSet { defaults.set(try? JSONEncoder().encode(shootConfiguration), forKey: Key.shootConfiguration) }
     }
+    /// "Shoot sounds": countdown beeps, start tone, the capture tick, done / stopped tones.
     var countdownSounds: Bool { didSet { defaults.set(countdownSounds, forKey: Key.countdownSounds) } }
+    /// Spoken countdown start, milestones and the end of the shoot.
+    var voiceGuidance: Bool { didSet { defaults.set(voiceGuidance, forKey: Key.voiceGuidance) } }
+    /// First-run hint on the camera disappears after the first shoot that saves photos.
+    var hasCompletedFirstShoot: Bool { didSet { defaults.set(hasCompletedFirstShoot, forKey: Key.firstShoot) } }
     var haptics: Bool { didSet { defaults.set(haptics, forKey: Key.haptics) } }
 
     // Onboarding
@@ -41,6 +46,8 @@ final class AppSettings {
         shootConfiguration = defaults.data(forKey: Key.shootConfiguration)
             .flatMap { try? JSONDecoder().decode(ShootConfiguration.self, from: $0) } ?? .default
         countdownSounds = defaults.object(forKey: Key.countdownSounds) as? Bool ?? true
+        voiceGuidance = defaults.object(forKey: Key.voiceGuidance) as? Bool ?? true
+        hasCompletedFirstShoot = defaults.bool(forKey: Key.firstShoot)
         haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
         hasCompletedOnboarding = defaults.bool(forKey: Key.onboarding)
         autoOpenSessionAfterShoot = defaults.object(forKey: Key.autoOpenSession) as? Bool ?? true
@@ -63,6 +70,8 @@ final class AppSettings {
         static let countdownSounds = "shoot.countdownSounds"
         static let haptics = "shoot.haptics"
         static let onboarding = "onboarding.completed"
+        static let voiceGuidance = "shoot.voiceGuidance"
+        static let firstShoot = "onboarding.firstShootDone"
         static let autoOpenSession = "gallery.autoOpenSessionAfterShoot"
         static let confirmDeletion = "gallery.confirmDeletion"
     }

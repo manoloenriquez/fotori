@@ -20,7 +20,8 @@ nonisolated struct ShootConfiguration: Codable, Sendable, Hashable {
     static let customIntervalRange: ClosedRange<Double> = 0.5...60  // seconds
     static let customCountRange: ClosedRange<Int> = 1...1000
 
-    static let `default` = ShootConfiguration(startDelay: .seconds(3), interval: .seconds(1), shotCount: 25)
+    /// 10 s: enough to set the phone down, walk 3–5 m and pose. Existing users keep theirs.
+    static let `default` = ShootConfiguration(startDelay: .seconds(10), interval: .seconds(1), shotCount: 25)
 
     /// Sub-second intervals ask the camera to prioritise speed over processing quality.
     var prioritizesSpeed: Bool { interval < .seconds(1) }

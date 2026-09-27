@@ -1,17 +1,18 @@
 import Foundation
 
 /// Pure decision state for the card review: which photo is up, what was decided, and an
-/// undo stack. Persisting decisions as favorite / marked-for-deletion flags is the view
-/// model's job (`ReviewSession.flags(for:)` says what each decision means).
+/// undo stack. Persisting decisions is the view's job (`flags(for:)` says what each
+/// decision means on disk).
+///
+/// Review visits **undecided** photos only. Decisions already on disk — favorite, reject,
+/// or kept (`reviewedAt`) — are skipped wherever they sit, so reviewing again after
+/// Continue Shoot starts on the first new frame and never shows a decided one.
 nonisolated struct ReviewSession: Equatable, Sendable {
     enum Decision: Equatable, Sendable {
         case keep, delete, favorite
     }
 
-    struct Flags: Equatable, Sendable {
-        var isFavorite: Bool
-        var isMarkedForDeletion: Bool
-    }
+    typealias Flags = ReviewFlags
 
     private struct HistoryEntry: Equatable {
         let photoID: UUID
@@ -22,30 +23,38 @@ nonisolated struct ReviewSession: Equatable, Sendable {
     let photoIDs: [UUID]
     private let originalFlags: [UUID: Flags]
     private(set) var decisions: [UUID: Decision]
+    /// Index of the current (undecided) photo, or `photoIDs.count` when none remain.
     private(set) var index: Int
     private var history: [HistoryEntry] = []
 
-    /// Existing favorite / marked flags count as decisions, so reopening a review resumes
-    /// at the first photo nobody has decided on yet.
     init(photos: [SessionPhoto]) {
         photoIDs = photos.map(\.id)
-        originalFlags = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, Flags(isFavorite: $0.isFavorite, isMarkedForDeletion: $0.isMarkedForDeletion)) })
+        originalFlags = Dictionary(uniqueKeysWithValues: photos.map {
+            ($0.id, Flags(isFavorite: $0.isFavorite, isMarkedForDeletion: $0.isMarkedForDeletion, isReviewed: $0.reviewedAt != nil))
+        })
         var seeded: [UUID: Decision] = [:]
         for photo in photos {
             if photo.isMarkedForDeletion { seeded[photo.id] = .delete }
             else if photo.isFavorite { seeded[photo.id] = .favorite }
+            else if photo.reviewedAt != nil { seeded[photo.id] = .keep }
         }
         decisions = seeded
-        index = photos.firstIndex { seeded[$0.id] == nil } ?? photos.count
+        index = 0
+        index = nextUndecided(from: 0)
     }
 
     var total: Int { photoIDs.count }
     var isComplete: Bool { index >= photoIDs.count }
     var current: UUID? { isComplete ? nil : photoIDs[index] }
-    var upcoming: [UUID] { isComplete ? [] : Array(photoIDs[(index + 1)...].prefix(2)) }
-    /// 1-based position for "47 / 163".
-    var position: Int { min(index + 1, max(total, 1)) }
+    /// The next two undecided photos after the current one (for the stack and prefetch).
+    var upcoming: [UUID] {
+        guard !isComplete else { return [] }
+        return Array(photoIDs[(index + 1)...].lazy.filter { decisions[$0] == nil }.prefix(2))
+    }
+    /// 1-based position for "21 / 50": decided so far plus the one on screen.
+    var position: Int { min(decidedCount + 1, max(total, 1)) }
     var decidedCount: Int { decisions.count }
+    var undecidedCount: Int { total - decidedCount }
     var canUndo: Bool { !history.isEmpty }
 
     func decision(for id: UUID) -> Decision? { decisions[id] }
@@ -55,13 +64,13 @@ nonisolated struct ReviewSession: Equatable, Sendable {
     var favoriteCount: Int { decisions.values.count { $0 == .favorite } }
     var idsToDelete: [UUID] { photoIDs.filter { decisions[$0] == .delete } }
 
-    /// Records the decision for the current photo and advances. Returns the photo decided on.
+    /// Records the decision for the current photo and moves to the next undecided one.
     @discardableResult
     mutating func decide(_ decision: Decision) -> UUID? {
         guard let id = current else { return nil }
         history.append(HistoryEntry(photoID: id, previousDecision: decisions[id], previousIndex: index))
         decisions[id] = decision
-        index += 1
+        index = nextUndecided(from: index + 1)
         return id
     }
 
@@ -74,16 +83,22 @@ nonisolated struct ReviewSession: Equatable, Sendable {
         return entry.photoID
     }
 
-    /// The favorite / marked flags a photo should carry given its decision. `keep` clears
-    /// the deletion mark but leaves an earlier favorite alone; no decision means the
-    /// original flags.
+    /// The flags a photo should carry given its decision. Any decision marks it reviewed;
+    /// `keep` clears a reject but leaves an earlier favorite alone; no decision means the
+    /// original flags (so undo restores exactly what was on disk).
     func flags(for id: UUID) -> Flags {
-        let original = originalFlags[id] ?? Flags(isFavorite: false, isMarkedForDeletion: false)
+        let original = originalFlags[id] ?? Flags(isFavorite: false, isMarkedForDeletion: false, isReviewed: false)
         switch decisions[id] {
-        case .favorite: return Flags(isFavorite: true, isMarkedForDeletion: false)
-        case .delete: return Flags(isFavorite: false, isMarkedForDeletion: true)
-        case .keep: return Flags(isFavorite: original.isFavorite, isMarkedForDeletion: false)
+        case .favorite: return Flags(isFavorite: true, isMarkedForDeletion: false, isReviewed: true)
+        case .delete: return Flags(isFavorite: false, isMarkedForDeletion: true, isReviewed: true)
+        case .keep: return Flags(isFavorite: original.isFavorite, isMarkedForDeletion: false, isReviewed: true)
         case nil: return original
         }
+    }
+
+    /// First undecided index at or after `start`, wrapping to earlier gaps; `total` if none.
+    private func nextUndecided(from start: Int) -> Int {
+        if let forward = photoIDs.indices.dropFirst(start).first(where: { decisions[photoIDs[$0]] == nil }) { return forward }
+        return photoIDs.indices.first(where: { decisions[photoIDs[$0]] == nil }) ?? photoIDs.count
     }
 }

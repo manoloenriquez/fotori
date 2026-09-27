@@ -8,6 +8,23 @@ nonisolated enum SessionStoreEvent: Sendable {
 nonisolated enum SessionStoreError: Error, Sendable, Equatable {
     case sessionNotFound(UUID)
     case notLoaded
+    /// A photo with this sequence is already in the session; appending would shadow it.
+    case duplicateSequence(Int)
+}
+
+/// Review decision as persisted on a photo.
+nonisolated struct ReviewFlags: Equatable, Sendable {
+    var isFavorite: Bool
+    var isMarkedForDeletion: Bool
+    var isReviewed: Bool
+}
+
+/// What a run changed, so a run that captured nothing can be undone exactly.
+nonisolated struct RunToken: Sendable, Equatable {
+    let sessionID: UUID
+    let startedAt: Date
+    let previousConfiguration: ShootConfiguration
+    let previousRunCount: Int?
 }
 
 /// Owns every `manifest.json` under the sessions root. Photo bytes never pass through
@@ -148,6 +165,19 @@ actor SessionStore {
         }
         if changed { session.photos.sort { $0.sequence < $1.sequence } }
 
+        // A run that never finished (crash / kill): count the photos it saved, then close it.
+        if let runStart = session.activeRunStartedAt {
+            let runPhotos = session.photos.filter { $0.capturedAt >= runStart }
+            if let last = runPhotos.map(\.capturedAt).max() {
+                session.shootingSeconds = (session.shootingSeconds ?? 0) + max(0, last.timeIntervalSince(runStart))
+                session.endedAt = max(session.endedAt ?? last, last)
+            } else {
+                session.runCount = max(0, session.effectiveRunCount - 1)
+            }
+            session.activeRunStartedAt = nil
+            changed = true
+        }
+
         // Thumbnails are derived data: drop any that no longer belong to a photo.
         let thumbsDir = PhotoFileStore.thumbnailsDirectory(in: dir)
         let referencedThumbs = Set(session.photos.map(\.thumbnailFileName))
@@ -179,6 +209,9 @@ actor SessionStore {
     @discardableResult
     func append(_ photo: SessionPhoto, to id: UUID) throws -> Session {
         try mutate(id) { session in
+            if session.photos.contains(where: { $0.sequence == photo.sequence }) {
+                throw SessionStoreError.duplicateSequence(photo.sequence)
+            }
             let index = session.photos.firstIndex { $0.sequence > photo.sequence } ?? session.photos.endIndex
             session.photos.insert(photo, at: index)
         }
@@ -186,6 +219,67 @@ actor SessionStore {
 
     func endSession(_ id: UUID, at date: Date = .now) throws {
         try mutate(id) { $0.endedAt = date }
+    }
+
+    // MARK: Runs
+
+    /// First free sequence number: above every photo in the manifest *and* every photo file
+    /// on disk, so a file left behind by a failed delete can never be overwritten.
+    func nextSequence(for id: UUID) throws -> Int {
+        guard let session = sessions[id] else { throw SessionStoreError.sessionNotFound(id) }
+        let photosDir = PhotoFileStore.photosDirectory(in: directory(for: id))
+        let onDisk = ((try? FileManager.default.contentsOfDirectory(atPath: photosDir.path(percentEncoded: false))) ?? [])
+            .compactMap(SessionPhoto.sequence(fromFileName:))
+        return max(session.photos.map(\.sequence).max() ?? 0, onDisk.max() ?? 0) + 1
+    }
+
+    /// Records that a run began: its configuration becomes the session's, the run is counted,
+    /// and its start time is persisted so a crash mid-run can be reconciled.
+    func beginRun(_ id: UUID, configuration: ShootConfiguration, startedAt: Date = .now) throws -> RunToken {
+        guard let session = sessions[id] else { throw SessionStoreError.sessionNotFound(id) }
+        let token = RunToken(sessionID: id, startedAt: startedAt,
+                             previousConfiguration: session.configuration, previousRunCount: session.runCount)
+        try mutate(id) { session in
+            session.configuration = configuration
+            session.runCount = session.effectiveRunCount + 1
+            session.activeRunStartedAt = startedAt
+        }
+        return token
+    }
+
+    /// Closes a run that saved photos: adds its shooting time and stamps the end.
+    func finishRun(_ token: RunToken, endedAt: Date = .now) throws {
+        try mutate(token.sessionID) { session in
+            session.shootingSeconds = (session.shootingSeconds ?? 0) + max(0, endedAt.timeIntervalSince(token.startedAt))
+            session.endedAt = endedAt
+            session.activeRunStartedAt = nil
+        }
+    }
+
+    /// Undoes a run that saved nothing (cancelled, or failed before the first photo), so a
+    /// continued session is left exactly as it was.
+    func abandonRun(_ token: RunToken) throws {
+        try mutate(token.sessionID) { session in
+            session.configuration = token.previousConfiguration
+            session.runCount = token.previousRunCount
+            session.activeRunStartedAt = nil
+        }
+    }
+
+    // MARK: Review
+
+    /// One manifest write per review decision (or undo).
+    func setReviewDecision(_ flags: ReviewFlags, photoID: UUID, in id: UUID, at date: Date = .now) throws {
+        try mutate(id) { session in
+            guard let index = session.photos.firstIndex(where: { $0.id == photoID }) else { return }
+            session.photos[index].isFavorite = flags.isFavorite
+            session.photos[index].isMarkedForDeletion = flags.isMarkedForDeletion
+            if flags.isReviewed {
+                if session.photos[index].reviewedAt == nil { session.photos[index].reviewedAt = date }
+            } else {
+                session.photos[index].reviewedAt = nil
+            }
+        }
     }
 
     func rename(_ id: UUID, to title: String) throws {

@@ -28,15 +28,15 @@ struct SettingsView: View {
                     Toggle("Mirror front camera photos", isOn: $settings.mirrorFrontPhotos)
                 }
                 Section {
-                    LabeledContent("Start delay", value: settings.shootConfiguration.startDelay == .zero ? "Off" : settings.shootConfiguration.startDelay.shortLabel)
-                    LabeledContent("Interval", value: settings.shootConfiguration.interval == .zero ? "Fastest" : settings.shootConfiguration.interval.shortLabel)
-                    LabeledContent("Shots", value: settings.shootConfiguration.shotCount.map(String.init) ?? "Unlimited")
-                    Toggle("Countdown sounds", isOn: $settings.countdownSounds)
-                    Toggle("Haptics", isOn: $settings.haptics)
+                    Toggle("Voice guidance", isOn: $settings.voiceGuidance)
+                    Toggle("Shoot sounds", isOn: $settings.countdownSounds)
                 } header: {
-                    Text("Shoot")
+                    Text("Shoot feedback")
                 } footer: {
-                    Text("Delay, interval and shots are set on the Camera tab and remembered for the next shoot.")
+                    Text("So you can follow the shoot from a distance: a spoken countdown, “Halfway”, “Five left” and “Done”, plus countdown beeps and a soft tick for each photo. They play even when your iPhone is on silent. Delay, interval and shots are set on the Camera tab.")
+                }
+                Section("General") {
+                    Toggle("Haptics", isOn: $settings.haptics)
                 }
                 Section("Gallery") {
                     Toggle("Open session after shoot", isOn: $settings.autoOpenSessionAfterShoot)

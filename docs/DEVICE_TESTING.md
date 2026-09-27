@@ -46,6 +46,32 @@ Log lines are under subsystem `com.manoloenriquez.photopilot` (Console → filte
 - [ ] Export: first export prompts for add-only Photos access; deny → "Photos access is off" with Settings link; grant → progress, then the photos appear in Photos with correct capture dates. Export the same set again → "Already in Photos · skipped" with "Export again". Tap Export twice quickly → no duplicates.
 - [ ] Thermal: after a long fastest shoot, if the phone gets hot the top bar shows "Device is hot"; the shoot continues or ends with a clear reason, never a hang.
 
+## v0.2 — distance shooting, feedback, Continue Shoot
+
+- [ ] **Silent switch on**, voice + sounds on: "Starting in 10 seconds", beeps on 3-2-1, a start tone, a soft tick per photo, "Halfway", "Five left", "Done. 25 photos." are all audible from 3 m.
+- [ ] Capture sound: exactly **one** sound per photo. In most regions that is PhotoPilot's tick (the system shutter is suppressed). Where suppression isn't allowed (test with a Japan/Korea device if available) the system shutter plays and no tick is added. Record which one you hear: ______
+- [ ] Shoot sounds off: no tick, and the system shutter behaves as the phone normally does (muted by the ringer switch outside JP/KR).
+- [ ] Music playing in another app keeps playing (mixed), and speech is still intelligible.
+- [ ] No vibration at any point during the countdown or the shoot.
+- [ ] Rear camera: the white edge pulse flickers once per photo. Front camera: no pulse; check a dark-room front-camera shoot for any light spill in the photos.
+- [ ] Landscape tripod, both directions: countdown numeral and status plate read upright; in landscape the plate sits on the viewfinder.
+- [ ] Phone call / Siri mid-shoot with a 5 s interval: PAUSED appears within a second (not after the interval), "Paused." is spoken, "Resuming." after.
+- [ ] Storage nearly full (fill the disk): SHOOT STOPPED · Storage full · N saved, spoken, never auto-opens.
+- [ ] DONE is readable from 3 m and stays ~4 s before the shoot opens.
+- [ ] Continue Shoot after changing zoom to 2× and flipping to the front camera: the camera comes back on the front camera at 2×, with the last delay / interval / shots.
+- [ ] Continue Shoot then cancel during the countdown: the shoot is unchanged (same photo count, same settings in Shoot Info).
+
+## Usability scenarios (v0.2)
+
+Run each with someone who hasn't used the app. Record for each: points of confusion, unnecessary taps, whether they understood the shoot state, whether they understood it had finished, whether they knew where the photos went, whether they found Continue Shoot.
+
+- **A — Solo portrait.** Phone ~3 m away on a tripod, rear camera, default settings. Take 25 photos, pick the best three. *Did 10 s feel right, too long, too short?* ______
+- **B — Outfit.** Full body, walk ~4 m away, Outfit preset (50 photos). Review them all.
+- **C — Continue.** Finish a shoot, review about half, return and add another 25. *Did review start on the new photos?*
+- **D — Interruption.** Start a shoot, then pull down Control Center, receive a notification, and briefly background the app. *Did the user understand what happened each time?*
+- **E — Outdoor visibility.** Bright daylight, front camera. *Is the plate readable at 2 m and 4 m?*
+- **F — Noisy place.** Street or café. *Are the cues audible, and does anyone find them annoying?*
+
 ## Numbers to record
 
 Presets per camera: ______ · 100 shots @ 0.5 s wall time: ______ · peak memory: ______ ·

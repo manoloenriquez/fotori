@@ -38,6 +38,18 @@ nonisolated struct ShootSummary: Sendable, Equatable {
     let failed: Int
     let elapsed: Duration
     let endReason: EndReason
+    /// The run added photos to an existing session (Continue Shoot).
+    var continued = false
+    /// Photos in the session after this run, for "25 more · 50 in this shoot".
+    var sessionPhotoCount: Int? = nil
+
+    /// Ended for a reason the user must see and act on (not a normal finish or their own stop).
+    var isFailure: Bool {
+        switch endReason {
+        case .storageFull, .tooManyFailures, .sessionDeleted: true
+        case .countReached, .stoppedByUser, .backgrounded: false
+        }
+    }
 }
 
 /// Explicit state so the UI, tests, and a future Watch remote all read the same thing.

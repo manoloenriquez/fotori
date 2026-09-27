@@ -20,7 +20,10 @@ nonisolated final class SimulatedPhotoCapturer: PhotoCapturing, Sendable {
         let data = Self.render(width: width, height: height, number: number)
         return .success(CapturedPhoto(
             data: data, codec: .jpeg, pixelSize: PixelSize(width: width, height: height),
-            capturedAt: .now, cameraPosition: .back, lensLabel: "1× (simulated)"
+            capturedAt: .now, cameraPosition: .back, lensLabel: "1× (simulated)",
+            lensDisplayFactor: 1,
+            // No system shutter in the simulator, so behave like a region that allows suppression.
+            shutterSoundSuppressed: request.suppressShutterSound
         ))
     }
 

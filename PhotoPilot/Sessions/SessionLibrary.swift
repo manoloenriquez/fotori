@@ -69,6 +69,10 @@ final class SessionLibrary {
         await perform { try await store.setFavorite(isFavorite, photoIDs: photoIDs, in: id) }
     }
 
+    func setReviewDecision(_ flags: ReviewFlags, photoID: UUID, in id: UUID) async {
+        await perform { try await store.setReviewDecision(flags, photoID: photoID, in: id) }
+    }
+
     func setMarkedForDeletion(_ isMarked: Bool, photoIDs: Set<UUID>, in id: UUID) async {
         await perform { try await store.setMarkedForDeletion(isMarked, photoIDs: photoIDs, in: id) }
     }

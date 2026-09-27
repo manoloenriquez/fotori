@@ -61,7 +61,9 @@ nonisolated final class FakeCapturer: PhotoCapturing, Sendable {
             }
         }
         if let failure { return .failure(failure) }
-        return .success(Self.photo(number: count))
+        var photo = Self.photo(number: count)
+        photo.shutterSoundSuppressed = request.suppressShutterSound
+        return .success(photo)
     }
 
     /// Completes the oldest held capture.
@@ -79,16 +81,26 @@ nonisolated final class FakeCapturer: PhotoCapturing, Sendable {
     }
 }
 
-final class SpyFeedback: CountdownFeedback {
-    private(set) var ticks: [Int] = []
-    private(set) var started = 0
-    private(set) var shots: [Int] = []
-    private(set) var finished = 0
+final class SpyFeedback: ShootFeedback {
+    enum Event: Equatable { case countdownStarted(Int), tick(Int), started(Int?), captured(Int), paused, resumed, finished(ShootSummary.EndReason) }
 
-    func countdownTick(_ remaining: Int) { ticks.append(remaining) }
-    func shootStarted() { started += 1 }
-    func shotCaptured(_ number: Int) { shots.append(number) }
-    func shootFinished() { finished += 1 }
+    private(set) var events: [Event] = []
+    private(set) var suppressedFlags: [Bool] = []
+    var ticks: [Int] { events.compactMap { if case .tick(let n) = $0 { n } else { nil } } }
+    var started: Int { events.count { if case .started = $0 { true } else { false } } }
+    var shots: [Int] { events.compactMap { if case .captured(let n) = $0 { n } else { nil } } }
+    var finished: Int { events.count { if case .finished = $0 { true } else { false } } }
+
+    func countdownStarted(seconds: Int) { events.append(.countdownStarted(seconds)) }
+    func countdownTick(_ remaining: Int) { events.append(.tick(remaining)) }
+    func shootStarted(target: Int?) { events.append(.started(target)) }
+    func photoCaptured(count: Int, target: Int?, shutterSoundSuppressed: Bool) {
+        events.append(.captured(count))
+        suppressedFlags.append(shutterSoundSuppressed)
+    }
+    func shootPaused() { events.append(.paused) }
+    func shootResumed() { events.append(.resumed) }
+    func shootFinished(_ summary: ShootSummary) { events.append(.finished(summary.endReason)) }
 }
 
 /// Fresh on-disk store per test; removed on deinit.

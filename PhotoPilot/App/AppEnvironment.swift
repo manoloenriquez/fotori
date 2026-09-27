@@ -15,19 +15,26 @@ final class AppEnvironment {
     var selectedTab: RootTabView.Section = .camera
     /// A finished shoot asks the Sessions tab to open this session.
     var sessionToOpen: UUID?
+    /// Continue Shoot target: the next Start appends to this session.
+    var continuingSessionID: UUID?
 
     init(settings providedSettings: AppSettings? = nil, storeRoot: URL? = nil) {
         let settings = providedSettings ?? AppSettings(defaults: Self.defaults())
         self.settings = settings
-        if Self.isUITesting { settings.hasCompletedOnboarding = true }
+        if Self.isUITesting {
+            settings.hasCompletedOnboarding = true
+            // Keep UI test runs silent and independent of cue timing.
+            settings.voiceGuidance = false
+            settings.countdownSounds = false
+        }
         Haptics.isEnabled = { [settings] in settings.haptics }
         cameraEngine = CameraEngine(configuration: settings.cameraConfiguration)
         camera = CameraModel(engine: cameraEngine, preferredPosition: settings.defaultCamera)
         store = SessionStore(rootURL: storeRoot ?? Self.storeRoot())
         library = SessionLibrary(store: store)
-        let feedback = SystemCountdownFeedback(
-            soundsEnabled: { [settings] in settings.countdownSounds },
-            hapticsEnabled: { [settings] in settings.haptics }
+        let feedback = ShootAnnouncer(
+            voiceEnabled: { [settings] in settings.voiceGuidance },
+            soundsEnabled: { [settings] in settings.countdownSounds }
         )
         let capturer: any PhotoCapturing
         #if DEBUG && targetEnvironment(simulator)
@@ -36,9 +43,28 @@ final class AppEnvironment {
         capturer = cameraEngine
         #endif
         shoot = ShootEngine(capturer: capturer, store: store, feedback: feedback)
-        library.activeShootSessionID = { [shoot] in shoot.state.progress?.sessionID }
+        library.activeShootSessionID = { [shoot] in shoot.targetSessionID ?? shoot.state.progress?.sessionID }
         camera.onInterruption = { [shoot] reason in shoot.cameraInterrupted(reason) }
         camera.onInterruptionEnded = { [shoot] in shoot.cameraInterruptionEnded() }
+    }
+
+    // MARK: Continue Shoot
+
+    /// Continue Shoot: back to the camera with the shoot's last settings, camera side and
+    /// zoom restored (all still editable); the next Start appends to this session.
+    func beginContinue(_ sessionID: UUID) {
+        guard !shoot.state.isActive, let session = library.session(sessionID) else { return }
+        shoot.dismissSummary()
+        settings.shootConfiguration = session.configuration
+        continuingSessionID = sessionID
+        selectedTab = .camera
+        if let last = session.lastPhoto {
+            Task { await camera.restore(position: last.cameraPosition, displayZoom: last.lensDisplayFactor) }
+        }
+    }
+
+    func cancelContinue() {
+        continuingSessionID = nil
     }
 
     private static var isUITesting: Bool {

@@ -14,10 +14,16 @@ struct CameraView: View {
     @State private var showingOptions = false
     @State private var didRestoreLens = false
     @State private var startError: String?
+    @State private var mount = MountOrientationObserver()
 
     private var settings: AppSettings { environment.settings }
     private var shoot: ShootEngine { environment.shoot }
     private var isShooting: Bool { shoot.state.isActive }
+    private var continuingSession: Session? { environment.continuingSessionID.flatMap { environment.library.session($0) } }
+    /// The distance-view content for the current state (nil when idle or after a cancelled countdown).
+    private var status: ShootStatusContent? { ShootStatusContent.make(state: shoot.state, configuration: settings.shootConfiguration) }
+    /// Landscape tripod: status moves onto the viewfinder, rotated to read upright.
+    private var statusOnViewfinder: Bool { mount.orientation.isLandscape }
     /// Idle cluster (presets, values, shoot button) plus the tab bar's room.
     private static let reservedBelowViewfinder: CGFloat = 300
 
@@ -29,12 +35,13 @@ struct CameraView: View {
             let viewfinderHeight = min(proxy.size.width * 4 / 3, stableHeight - Self.reservedBelowViewfinder)
             ZStack {
                 Theme.backgroundPrimary.ignoresSafeArea()
+                CapturePulse(count: shoot.state.progress?.captured ?? 0, isEnabled: camera.position == .back)
                 VStack(spacing: 0) {
                     viewfinder
                         .frame(width: viewfinderHeight * 3 / 4, height: viewfinderHeight)
                         .clipped()
                         .overlay(alignment: .top) { topControls }
-                        .overlay(alignment: .bottom) { lensSelector }
+                        .overlay(alignment: .bottom) { lensSelectorAndHint }
                         .padding(.top, Theme.Space.xs)
                         .frame(maxWidth: .infinity)
                     Spacer(minLength: Theme.Space.s)
@@ -46,17 +53,26 @@ struct CameraView: View {
         .toolbarVisibility(isShooting ? .hidden : .visible, for: .tabBar)
         .animation(reduceMotion ? nil : Theme.settle, value: isShooting)
         .task { await camera.activate() }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            mount.start()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            mount.stop()
+        }
         .onChange(of: camera.capabilities) { _, capabilities in restoreLens(capabilities) }
         .onChange(of: camera.currentPreset) { _, preset in
             if settings.rememberLastLens, let preset { settings.lastLensDisplayFactor = preset.displayFactor }
         }
         .onChange(of: shoot.state) { _, state in
-            if case .finished(let summary) = state, let id = summary.sessionID, settings.autoOpenSessionAfterShoot {
-                openSession(id)
-            }
+            guard case .finished(let summary) = state else { return }
+            environment.cancelContinue()
+            if summary.captured > 0 { settings.hasCompletedFirstShoot = true }
+            // A countdown the user cancelled at the phone needs no completion state.
+            if ShootStatusContent.finished(summary) == nil { shoot.dismissSummary() }
         }
+        .task(id: shoot.state) { await autoOpenAfterCompletion() }
         .sheet(item: $editingParameter) { parameter in
             @Bindable var settings = settings
             ShootParameterSheet(parameter: parameter, configuration: $settings.shootConfiguration)
@@ -111,7 +127,13 @@ struct CameraView: View {
             case .failed(let message):
                 CameraUnavailableView(symbol: "exclamationmark.triangle", title: "Camera error", message: message, showsSettingsLink: false)
             }
-            ShootOverlay(state: shoot.state)
+            ShootOverlay(state: shoot.state, rotation: mount.orientation.contentRotation)
+            if statusOnViewfinder, let status, status.kind != .countdown {
+                ShootStatusPlate(content: status, rotation: mount.orientation.contentRotation, compact: true)
+                    .padding(Theme.Space.xl)
+                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: Theme.Radius.large))
+                    .transition(.opacity)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: camera.focusIndicator)
@@ -123,7 +145,11 @@ struct CameraView: View {
                 settings.showGrid.toggle()
             }
             Spacer()
-            statusText
+            if camera.interruptionMessage == nil, camera.thermalState != .critical, let session = continuingSession {
+                continuePill(session)
+            } else {
+                statusText
+            }
             Spacer()
             CameraControlButton(symbol: "slider.horizontal.3", label: "Camera options", identifier: "camera.options") {
                 showingOptions = true
@@ -157,6 +183,69 @@ struct CameraView: View {
         }
     }
 
+    private func continuePill(_ session: Session) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            Image(systemName: "plus.circle.fill")
+                .foregroundStyle(Theme.brandAccent)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Adding to")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(session.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+            }
+            Button {
+                environment.cancelContinue()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Start a new shoot instead")
+            .accessibilityIdentifier("continue.cancel")
+        }
+        .padding(.leading, Theme.Space.m)
+        .padding(.trailing, Theme.Space.xs)
+        .padding(.vertical, Theme.Space.xs)
+        .background(.ultraThinMaterial, in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("continue.pill")
+    }
+
+    @ViewBuilder
+    private var lensSelectorAndHint: some View {
+        VStack(spacing: Theme.Space.s) {
+            if !settings.hasCompletedFirstShoot, shoot.state == .idle {
+                Text(firstShootHint)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.vertical, Theme.Space.s)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.medium))
+                    .padding(.horizontal, Theme.Space.xl)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("camera.firstShootHint")
+            }
+            lensSelector
+        }
+        .padding(.bottom, Theme.Space.m)
+    }
+
+    /// "After you tap Start you'll have 10 s to get into position. PhotoPilot takes 25 photos."
+    private var firstShootHint: String {
+        let configuration = settings.shootConfiguration
+        let delay = configuration.startDelay == .zero
+            ? "Shooting starts as soon as you tap Start."
+            : "After you tap Start you'll have \(configuration.startDelay.shortLabel) to get into position."
+        let shots = configuration.shotCount.map { "PhotoPilot then takes \($0) photos." } ?? "PhotoPilot keeps taking photos until you tap Stop."
+        return delay + " " + shots
+    }
+
     @ViewBuilder
     private var lensSelector: some View {
         if camera.isPreviewAvailable, let capabilities = camera.capabilities, capabilities.presets.count > 1 {
@@ -164,7 +253,6 @@ struct CameraView: View {
                 Haptics.selection()
                 Task { await camera.select(preset) }
             }
-            .padding(.bottom, Theme.Space.m)
             .opacity(isShooting ? 0 : 1)
             .allowsHitTesting(!isShooting)
         }
@@ -175,40 +263,86 @@ struct CameraView: View {
     @ViewBuilder
     private var bottomCluster: some View {
         VStack(spacing: Theme.Space.l) {
-            if case .finished(let summary) = shoot.state {
-                ShootSummaryCard(summary: summary) { openSession(summary.sessionID) } onDismiss: { shoot.dismissSummary() }
-                    .padding(.horizontal, Theme.Space.xl)
+            if let status, !statusOnViewfinder || status.kind == .countdown {
+                // Countdown numeral lives on the viewfinder; the plate below explains it.
+                ShootStatusPlate(content: status, compact: status.kind == .countdown)
                     .transition(.opacity)
-            } else if isShooting {
-                ShootProgressView(state: shoot.state)
-                    .transition(.opacity)
-            } else {
+            } else if status == nil {
                 presetsRow
                     .transition(.opacity)
                 parametersRow
                     .transition(.opacity)
             }
-            HStack {
-                Color.clear.frame(width: Theme.touchTarget, height: Theme.touchTarget)
-                Spacer()
-                ShootButton(
-                    state: shoot.state,
-                    configuration: settings.shootConfiguration,
-                    isEnabled: canStart || isShooting,
-                    onStart: start,
-                    onStop: stop
-                )
-                Spacer()
-                CameraControlButton(symbol: "arrow.trianglehead.2.clockwise.rotate.90.camera", label: "Switch camera", size: Theme.touchTarget, identifier: "camera.flip") {
-                    Haptics.selection()
-                    Task { await camera.switchCamera() }
+            if case .finished(let summary) = shoot.state {
+                finishedActions(summary)
+            } else {
+                HStack {
+                    Color.clear.frame(width: Theme.touchTarget, height: Theme.touchTarget)
+                    Spacer()
+                    ShootButton(
+                        state: shoot.state,
+                        configuration: settings.shootConfiguration,
+                        isEnabled: canStart || isShooting,
+                        onStart: start,
+                        onStop: stop
+                    )
+                    Spacer()
+                    CameraControlButton(symbol: "arrow.trianglehead.2.clockwise.rotate.90.camera", label: "Switch camera", size: Theme.touchTarget, identifier: "camera.flip") {
+                        Haptics.selection()
+                        Task { await camera.switchCamera() }
+                    }
+                    .disabled(!camera.canSwitchCamera || !camera.isPreviewAvailable || isShooting)
+                    .opacity(isShooting ? 0 : (camera.canSwitchCamera && camera.isPreviewAvailable ? 1 : 0.3))
                 }
-                .disabled(!camera.canSwitchCamera || !camera.isPreviewAvailable || isShooting)
-                .opacity(isShooting ? 0 : (camera.canSwitchCamera && camera.isPreviewAvailable ? 1 : 0.3))
+                .padding(.horizontal, Theme.Space.xxl)
             }
-            .padding(.horizontal, Theme.Space.xxl)
         }
     }
+
+    /// After a shoot: acknowledge it, or go straight to the photos. A normal finish also
+    /// opens the shoot on its own after a few seconds (setting); a failure waits for the user.
+    private func finishedActions(_ summary: ShootSummary) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            Button {
+                shoot.dismissSummary()
+            } label: {
+                Text("Done")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.bordered)
+            .tint(Theme.textPrimary)
+            .accessibilityIdentifier("shoot.done")
+            if summary.sessionID != nil {
+                Button {
+                    openSession(summary.sessionID)
+                } label: {
+                    Text("View shoot")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.brandAccent)
+                .foregroundStyle(Theme.onAccent)
+                .accessibilityIdentifier("shoot.viewSession")
+            }
+        }
+        .padding(.horizontal, Theme.Space.xl)
+        .frame(minHeight: 96)
+        .transition(.opacity)
+    }
+
+    /// Holds the DONE state long enough to be seen from a distance, then opens the shoot.
+    private func autoOpenAfterCompletion() async {
+        guard case .finished(let summary) = shoot.state, let id = summary.sessionID,
+              !summary.isFailure, summary.endReason != .backgrounded,
+              settings.autoOpenSessionAfterShoot else { return }
+        try? await Task.sleep(for: Self.completionHold)
+        guard !Task.isCancelled, case .finished = shoot.state, environment.selectedTab == .camera else { return }
+        openSession(id)
+    }
+
+    static let completionHold: Duration = .seconds(4)
 
     private var presetsRow: some View {
         let current = ShootPreset.matching(settings.shootConfiguration)
@@ -259,7 +393,12 @@ struct CameraView: View {
 
     private func start() {
         do {
-            try shoot.start(settings.shootConfiguration, mirrorFrontPhotos: settings.mirrorFrontPhotos)
+            if let id = environment.continuingSessionID, environment.library.session(id) == nil {
+                environment.cancelContinue()   // the shoot was deleted meanwhile
+            }
+            try shoot.start(settings.shootConfiguration, continuing: environment.continuingSessionID,
+                            mirrorFrontPhotos: settings.mirrorFrontPhotos,
+                            suppressShutterSound: settings.countdownSounds)
             Haptics.shoot()
         } catch {
             Haptics.warning()
