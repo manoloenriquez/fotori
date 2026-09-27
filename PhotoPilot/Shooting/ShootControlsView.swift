@@ -175,7 +175,6 @@ struct ConfigurationChips: View {
             HStack(spacing: 8) {
                 chip("timer", configuration.startDelay == .zero ? "No delay" : configuration.startDelay.shortLabel + " delay")
                 chip("metronome", configuration.interval == .zero ? "Fastest" : "Every " + configuration.interval.shortLabel)
-                chip("photo.on.rectangle", configuration.shotCount.map { "\($0) shots" } ?? "Unlimited")
             }
             .font(.footnote.weight(.medium))
             .foregroundStyle(.white)

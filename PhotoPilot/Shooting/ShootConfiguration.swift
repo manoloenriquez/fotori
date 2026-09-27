@@ -9,18 +9,17 @@ nonisolated struct ShootConfiguration: Codable, Sendable, Hashable {
     /// about one photo per second; capture latency is subtracted from the wait). `.zero` =
     /// as fast as the camera and storage allow.
     var interval: Duration
-    /// `nil` = unlimited, until the user stops.
+    /// Always `nil` from the UI: a shoot runs until the user presses Stop. Kept in the
+    /// model because older manifests carry it and the engine still honours a limit.
     var shotCount: Int?
 
     static let delayPresets: [Duration] = [.zero, .seconds(3), .seconds(5), .seconds(10)]
     static let intervalPresets: [Duration] = [.zero, .milliseconds(500), .seconds(1), .seconds(2), .seconds(3), .seconds(5)]
-    static let countPresets: [Int?] = [10, 25, 50, 100, nil]
 
     static let customDelayRange: ClosedRange<Int> = 1...60          // seconds
     static let customIntervalRange: ClosedRange<Double> = 0.5...60  // seconds
-    static let customCountRange: ClosedRange<Int> = 1...1000
 
-    static let `default` = ShootConfiguration(startDelay: .seconds(3), interval: .seconds(1), shotCount: 25)
+    static let `default` = ShootConfiguration(startDelay: .seconds(3), interval: .seconds(1), shotCount: nil)
 
     /// Sub-second intervals ask the camera to prioritise speed over processing quality.
     var prioritizesSpeed: Bool { interval < .seconds(1) }

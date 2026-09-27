@@ -267,7 +267,9 @@ struct SessionInfoSheet: View {
                 Section("Shoot settings") {
                     LabeledContent("Start delay", value: session.configuration.startDelay == .zero ? "Off" : session.configuration.startDelay.shortLabel)
                     LabeledContent("Interval", value: session.configuration.interval == .zero ? "Fastest" : session.configuration.interval.shortLabel)
-                    LabeledContent("Shots", value: session.configuration.shotCount.map(String.init) ?? "Unlimited")
+                    if let count = session.configuration.shotCount {
+                        LabeledContent("Shot limit", value: "\(count)")   // sessions from earlier builds
+                    }
                 }
             }
             .navigationTitle("Session Info")
