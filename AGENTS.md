@@ -29,4 +29,7 @@ third-party packages.
 - Photo bytes never go into the manifest; write order is photo → thumb → manifest, delete order is files → manifest. `reconcile` on load relies on this.
 - Nothing is deleted from a session until the user confirms; nothing is written to Photos except through `PhotoExportService`.
 - Simulator has no camera and no HEVC encoder; do not fake production camera logic to make it look alive — the synthetic capturer is DEBUG + simulator only.
+- Use `url.path(percentEncoded: false)` with `FileManager`; the default `path()` percent-encodes "Application Support" and silently lists nothing (this once dropped every photo on reload).
+- Photo files are the source of truth: `SessionStore.load()` rebuilds manifests from files and deletes derived thumbnails nobody references.
+- UI tests launch with `--ui-testing` for a throwaway sessions root; accessibility identifiers are namespaced (`shoot.*`, `grid.*`, `review.*`, `export.*`).
 - Env: none.

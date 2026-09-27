@@ -5,18 +5,18 @@ struct RootTabView: View {
     enum Section: Hashable { case camera, sessions, settings }
 
     @Environment(AppEnvironment.self) private var environment
-    @State private var selection: Section = .camera
 
     var body: some View {
-        TabView(selection: $selection) {
+        @Bindable var environment = environment
+        TabView(selection: $environment.selectedTab) {
             Tab("Camera", systemImage: "camera", value: Section.camera) {
                 CameraView(camera: environment.camera)
             }
             Tab("Sessions", systemImage: "photo.stack", value: Section.sessions) {
-                Text("Sessions")
+                SessionListView()
             }
             Tab("Settings", systemImage: "gearshape", value: Section.settings) {
-                Text("Settings")
+                SettingsView()
             }
         }
     }

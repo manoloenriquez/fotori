@@ -4,10 +4,15 @@ import UIKit
 /// The camera screen: dark chrome, 4:3 preview, lens capsule, and (from Phase 2) the
 /// shoot controls. Controls stay large because the phone is usually on a tripod.
 struct CameraView: View {
+    @Environment(AppEnvironment.self) private var environment
     let camera: CameraModel
 
-    @State private var isGridVisible = false
     @State private var isExposureSliderVisible = false
+    @State private var didRestoreLens = false
+
+    private var settings: AppSettings { environment.settings }
+    private var shoot: ShootEngine { environment.shoot }
+    private var isGridVisible: Bool { settings.showGrid }
 
     var body: some View {
         ZStack {
@@ -19,7 +24,8 @@ struct CameraView: View {
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .clipped()
-                if isExposureSliderVisible, let range = camera.capabilities?.exposureBiasRange {
+                    .overlay { ShootOverlay(state: shoot.state) }
+                if isExposureSliderVisible, let range = camera.capabilities?.exposureBiasRange, !shoot.state.isActive {
                     ExposureBiasSlider(bias: camera.exposureBias, range: range) { value in
                         Task { await camera.setExposureBias(value) }
                     }
@@ -27,19 +33,53 @@ struct CameraView: View {
                     .padding(.top, 12)
                 }
                 Spacer(minLength: 8)
-                if camera.isPreviewAvailable, let capabilities = camera.capabilities, capabilities.presets.count > 1 {
+                if case .finished(let summary) = shoot.state {
+                    ShootSummaryCard(summary: summary) {
+                        openSession(summary.sessionID)
+                    } onDismiss: {
+                        shoot.dismissSummary()
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 12)
+                } else if camera.isPreviewAvailable, !shoot.state.isActive,
+                          let capabilities = camera.capabilities, capabilities.presets.count > 1 {
                     LensCapsule(presets: capabilities.presets, current: camera.currentPreset, displayZoom: camera.displayZoom) { preset in
                         Task { await camera.select(preset) }
                     }
                     .padding(.bottom, 12)
                 }
-                bottomBar
+                ShootControlsView(camera: camera)
                     .padding(.bottom, 16)
             }
         }
         .task { await camera.activate() }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: camera.capabilities) { _, capabilities in restoreLens(capabilities) }
+        .onChange(of: camera.currentPreset) { _, preset in
+            if settings.rememberLastLens, let preset { settings.lastLensDisplayFactor = preset.displayFactor }
+        }
+        .onChange(of: shoot.state) { _, state in
+            if case .finished(let summary) = state, let id = summary.sessionID, settings.autoOpenSessionAfterShoot {
+                openSession(id)
+            }
+        }
+    }
+
+    private func openSession(_ id: UUID?) {
+        shoot.dismissSummary()
+        guard let id else { return }
+        environment.sessionToOpen = id
+        environment.selectedTab = .sessions
+    }
+
+    /// Re-applies the last used lens once per configuration, when the setting is on.
+    private func restoreLens(_ capabilities: CameraCapabilities?) {
+        guard !didRestoreLens, settings.rememberLastLens, let capabilities,
+              let wanted = settings.lastLensDisplayFactor,
+              let preset = capabilities.presets.first(where: { abs($0.displayFactor - wanted) < 0.05 }) else { return }
+        didRestoreLens = true
+        Task { await camera.select(preset) }
     }
 
     // MARK: Pieces
@@ -47,7 +87,7 @@ struct CameraView: View {
     private var topBar: some View {
         HStack {
             Button {
-                isGridVisible.toggle()
+                settings.showGrid.toggle()
             } label: {
                 Image(systemName: isGridVisible ? "grid" : "grid.circle")
                     .symbolVariant(isGridVisible ? .fill : .none)
@@ -123,25 +163,6 @@ struct CameraView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: camera.focusIndicator)
-    }
-
-    private var bottomBar: some View {
-        HStack {
-            Spacer()
-            Button {
-                Task { await camera.switchCamera() }
-            } label: {
-                Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90.camera")
-                    .font(.title2)
-                    .frame(width: 52, height: 52)
-                    .background(.white.opacity(0.15), in: Circle())
-            }
-            .foregroundStyle(.white)
-            .disabled(!camera.canSwitchCamera || !camera.isPreviewAvailable)
-            .opacity(camera.canSwitchCamera && camera.isPreviewAvailable ? 1 : 0.35)
-            .accessibilityLabel("Switch camera")
-        }
-        .padding(.horizontal, 28)
     }
 }
 

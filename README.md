@@ -26,6 +26,15 @@ team and the `com.manoloenriquez.*` bundle ids in `project.yml` if yours differ.
 - Build: `xcodebuild -project PhotoPilot.xcodeproj -scheme PhotoPilot -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build`
 - Validate (unit + UI tests): `xcodebuild -project PhotoPilot.xcodeproj -scheme PhotoPilot -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test`
 - Unit tests only: add `-only-testing:PhotoPilotTests`
+- If `xcodebuild` cannot resolve the simulator by name (it happens right after Xcode installs a new runtime), pass its id instead: `xcrun simctl list devices available | grep "iPhone 17 Pro"` → `-destination 'platform=iOS Simulator,id=<UDID>'`
+
+## What works where
+| Area | Simulator | Physical iPhone |
+| --- | --- | --- |
+| Live preview, lenses, focus/exposure, flip | shows an explicit "needs a physical iPhone" state | yes |
+| Countdown, interval shooting, sessions | yes, with synthetic JPEG frames (DEBUG only) | yes, real HEIF/JPEG |
+| Grid, review cards, favorites, delete | yes | yes |
+| Export to Photos | yes (simulator Photos library) | yes |
 
 ## Structure
 ```text

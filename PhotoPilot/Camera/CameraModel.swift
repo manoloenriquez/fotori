@@ -31,6 +31,10 @@ final class CameraModel {
     let engine: CameraEngine
     var previewSource: CameraPreviewSource { engine.previewSource }
 
+    /// Bridges to the shoot engine, wired by `AppEnvironment`.
+    @ObservationIgnored var onInterruption: ((String) -> Void)?
+    @ObservationIgnored var onInterruptionEnded: (() -> Void)?
+
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     @ObservationIgnored private var activation: Task<Void, Never>?
     @ObservationIgnored private var zoomAtPinchStart: Double?
@@ -177,8 +181,10 @@ final class CameraModel {
             exposureBias = bias
         case .interrupted(let reason):
             interruptionMessage = reason
+            onInterruption?(reason)
         case .interruptionEnded:
             interruptionMessage = nil
+            onInterruptionEnded?()
         case .runtimeError(let description):
             interruptionMessage = description
         case .thermalState(let state):

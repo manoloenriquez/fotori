@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct PhotoPilotApp: App {
@@ -10,15 +11,30 @@ struct PhotoPilotApp: App {
             RootTabView()
                 .environment(environment)
                 .preferredColorScheme(.dark)
+                .task { await environment.library.load() }
                 .onChange(of: scenePhase) { _, phase in
                     // `.inactive` is deliberately ignored: a notification banner or Control
                     // Center must not stop the camera or a running shoot.
                     switch phase {
-                    case .active: Task { await environment.camera.activate() }
-                    case .background: Task { await environment.camera.suspend() }
-                    default: break
+                    case .active:
+                        Task { await environment.camera.activate() }
+                    case .background:
+                        enterBackground()
+                    default:
+                        break
                     }
                 }
+        }
+    }
+
+    /// Ends a running shoot and lets its pending saves finish under a background task.
+    private func enterBackground() {
+        let taskID = UIApplication.shared.beginBackgroundTask(withName: "finish-shoot", expirationHandler: nil)
+        environment.shoot.stop(reason: .backgrounded)
+        Task {
+            await environment.camera.suspend()
+            await environment.shoot.waitUntilFinished()
+            if taskID != .invalid { UIApplication.shared.endBackgroundTask(taskID) }
         }
     }
 }
