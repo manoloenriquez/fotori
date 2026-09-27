@@ -17,6 +17,8 @@ third-party packages.
 - `PhotoPilot/Shooting` — `ShootEngine` (`@MainActor @Observable`) is the single owner of shoot state; one task slot, capture-then-sleep loop, bounded save group. Anything that starts or stops a shoot (UI, future Watch, voice) calls it.
 - `PhotoPilot/Sessions` — value-type `Session`/`SessionPhoto`; `SessionStore` actor owns the per-session `manifest.json` and files under Application Support; `SessionLibrary` is the main-actor cache fed by store events.
 - `PhotoPilot/Gallery`, `Export`, `Settings` — SwiftUI features over those three models.
+- `PhotoPilot/DesignSystem` — `Theme` (semantic colours, `Space`/`Radius` scales, fonts, `Haptics` hierarchy, `settle`/`quick`/`flick` springs, `PressableButtonStyle`, `FlowLayout`, `Momentum`) and shared components. Use tokens, never literal colours or arbitrary paddings, in views.
+- Shoot presets (`ShootPreset`) only fill delay/interval/shots; `ShootButton` renders the shoot state machine; parameter sheets are per-value (`ShootParameterSheet`).
 
 ## Commands
 - Regenerate project after adding/removing files: `xcodegen generate`
@@ -31,5 +33,6 @@ third-party packages.
 - Simulator has no camera and no HEVC encoder; do not fake production camera logic to make it look alive — the synthetic capturer is DEBUG + simulator only.
 - Use `url.path(percentEncoded: false)` with `FileManager`; the default `path()` percent-encodes "Application Support" and silently lists nothing (this once dropped every photo on reload).
 - Photo files are the source of truth: `SessionStore.load()` rebuilds manifests from files and deletes derived thumbnails nobody references.
-- UI tests launch with `--ui-testing` for a throwaway sessions root; accessibility identifiers are namespaced (`shoot.*`, `grid.*`, `review.*`, `export.*`).
+- UI tests launch with `--ui-testing` for a throwaway sessions root and a private UserDefaults suite (onboarding pre-completed); accessibility identifiers are namespaced (`shoot.*`, `camera.*`, `grid.*`, `review.*`, `export.*`, `toast.action`). Custom controls that use `accessibilityElement(children: .ignore)` must re-add `.isButton` or XCUITest cannot find them.
+- Camera permission is never requested at launch: `CameraModel` shows a primer (`.permissionNeeded`) and prompts only from its button.
 - Env: none.

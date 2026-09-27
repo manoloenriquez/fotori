@@ -19,6 +19,8 @@ final class AppEnvironment {
     init(settings providedSettings: AppSettings? = nil, storeRoot: URL? = nil) {
         let settings = providedSettings ?? AppSettings(defaults: Self.defaults())
         self.settings = settings
+        if Self.isUITesting { settings.hasCompletedOnboarding = true }
+        Haptics.isEnabled = { [settings] in settings.haptics }
         cameraEngine = CameraEngine(configuration: settings.cameraConfiguration)
         camera = CameraModel(engine: cameraEngine, preferredPosition: settings.defaultCamera)
         store = SessionStore(rootURL: storeRoot ?? Self.storeRoot())

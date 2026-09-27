@@ -41,9 +41,10 @@ team and the `com.manoloenriquez.*` bundle ids in `project.yml` if yours differ.
 photo-pilot/
 ├── project.yml                 # XcodeGen spec (targets, settings, Info.plist keys)
 ├── PhotoPilot/
-│   ├── App/                    # entry point, root tabs, environment wiring
-│   ├── Camera/                 # AVFoundation engine, devices, capture, preview, camera UI
-│   ├── Shooting/               # ShootEngine state machine + controls
+│   ├── App/                    # entry point, root tabs, onboarding, environment wiring
+│   ├── DesignSystem/           # semantic tokens, spacing, typography, haptics, motion, shared components
+│   ├── Camera/                 # AVFoundation engine, devices, capture, preview, camera screen
+│   ├── Shooting/               # ShootEngine state machine, presets, shoot button, parameter sheets
 │   ├── Sessions/               # models, on-disk store, thumbnails, image loading
 │   ├── Gallery/                # session list, grid, review
 │   ├── Export/                 # PhotoKit export
@@ -54,6 +55,14 @@ photo-pilot/
 ├── PhotoPilotUITests/          # XCTest UI smoke tests (simulator)
 └── docs/                       # ARCHITECTURE.md, DEVICE_TESTING.md
 ```
+
+## Design
+Dark, photo-first chrome with one butter-yellow accent (`Theme.brandAccent`) used only for
+active states, favorites, selected presets and progress. Tokens, the spacing/radius scale,
+the haptic hierarchy and the two springs live in `PhotoPilot/DesignSystem/Theme.swift`;
+shared controls (camera buttons, parameter controls, toast, empty state, bottom bar) in
+`Components.swift`. Every custom control gives touch-down feedback (`PressableButtonStyle`)
+and respects Reduce Motion.
 
 ## Simulator vs. device
 The simulator has no camera. In DEBUG simulator builds the shoot loop uses a synthetic

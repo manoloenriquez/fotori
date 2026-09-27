@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Thumbnail grid for one session with multi-select, favorites filter, sort order, and
-/// the entry point to the review flow.
+/// Thumbnail grid for one shoot. Photos dominate; the toolbar stays compact; review is a
+/// floating action; selection gets a material bar.
 struct SessionDetailView: View {
     @Environment(AppEnvironment.self) private var environment
     let sessionID: UUID
@@ -25,9 +25,10 @@ struct SessionDetailView: View {
             if let session {
                 content(session)
             } else {
-                ContentUnavailableView("Session deleted", systemImage: "trash")
+                EmptyState(symbol: "trash", title: "Shoot deleted", message: "This shoot is no longer available.")
             }
         }
+        .background(Theme.backgroundPrimary)
         .navigationTitle(session?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
@@ -38,41 +39,55 @@ struct SessionDetailView: View {
             if let session { ExportSheet(session: session, mode: request.mode) }
         }
         .fullScreenCover(isPresented: $reviewing) {
-            if let session { PhotoReviewView(session: session) }
+            if let session {
+                PhotoReviewView(session: session) {
+                    favoritesOnly = true
+                }
+            }
         }
     }
 
     private func content(_ session: Session) -> some View {
         let photos = visiblePhotos(session)
         return ScrollView {
-            if photos.isEmpty {
-                ContentUnavailableView(
-                    favoritesOnly ? "No favorites yet" : "No photos",
-                    systemImage: favoritesOnly ? "heart" : "photo",
-                    description: Text(favoritesOnly ? "Swipe up or tap the heart while reviewing to favorite a photo." : "")
-                )
-                .padding(.top, 80)
-            } else {
-                LazyVGrid(columns: columns, spacing: 2) {
-                    ForEach(photos) { photo in
-                        PhotoCell(photo: photo, sessionID: session.id, isSelecting: isSelecting, isSelected: selection.contains(photo.id))
-                            .onTapGesture {
-                                guard isSelecting else { return }
-                                if selection.contains(photo.id) { selection.remove(photo.id) } else { selection.insert(photo.id) }
-                            }
-                            .accessibilityIdentifier("photo.cell")
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text(headerLine(session))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, Theme.Space.l)
+                    .padding(.top, Theme.Space.xs)
+                    .accessibilityIdentifier("grid.header")
+                if photos.isEmpty {
+                    EmptyState(
+                        symbol: favoritesOnly ? "heart" : "photo",
+                        title: favoritesOnly ? "No favorites yet" : "No photos",
+                        message: favoritesOnly ? "Swipe up or tap the heart while reviewing to favorite a photo." : "This shoot has no photos."
+                    )
+                    .padding(.top, Theme.Space.xxl)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 2) {
+                        ForEach(photos) { photo in
+                            PhotoThumbnail(photo: photo, sessionID: session.id, isSelecting: isSelecting, isSelected: selection.contains(photo.id))
+                                .onTapGesture {
+                                    guard isSelecting else { return }
+                                    Haptics.selection()
+                                    if selection.contains(photo.id) { selection.remove(photo.id) } else { selection.insert(photo.id) }
+                                }
+                                .accessibilityIdentifier("photo.cell")
+                        }
                     }
                 }
-                .padding(.bottom, isSelecting ? 80 : 20)
             }
+            .padding(.bottom, 96)
         }
-        .safeAreaInset(edge: .bottom) {
+        .overlay(alignment: .bottom) {
             if isSelecting {
                 selectionBar(session, visible: photos)
             } else if !session.photos.isEmpty {
-                reviewBar(session)
+                reviewAction(session)
             }
         }
+        .animation(Theme.quick, value: isSelecting)
         .confirmationDialog(
             "Delete \(selection.count) photo\(selection.count == 1 ? "" : "s")?",
             isPresented: $confirmingDelete, titleVisibility: .visible
@@ -83,35 +98,11 @@ struct SessionDetailView: View {
         }
     }
 
-    private func deleteSelected(_ session: Session) {
-        let ids = selection
-        selection = []
-        Task { await library.deletePhotos(ids, in: session.id) }
-    }
-
-    private func reviewBar(_ session: Session) -> some View {
-        HStack {
-            Button {
-                reviewing = true
-            } label: {
-                Label(reviewTitle(session), systemImage: "rectangle.stack")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
-            .foregroundStyle(Theme.onAccent)
-            .accessibilityIdentifier("grid.review")
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(.bar)
-    }
-
-    private func reviewTitle(_ session: Session) -> String {
-        let undecided = session.photos.count { !$0.isFavorite && !$0.isMarkedForDeletion }
-        return undecided == session.photoCount ? "Review \(session.photoCount) photos" : "Continue review"
+    private func headerLine(_ session: Session) -> String {
+        var parts = ["\(session.photoCount) photo\(session.photoCount == 1 ? "" : "s")"]
+        if session.favoriteCount > 0 { parts.append("\(session.favoriteCount) favorite\(session.favoriteCount == 1 ? "" : "s")") }
+        if session.markedForDeletionCount > 0 { parts.append("\(session.markedForDeletionCount) to delete") }
+        return parts.joined(separator: " · ")
     }
 
     private func visiblePhotos(_ session: Session) -> [SessionPhoto] {
@@ -121,12 +112,20 @@ struct SessionDetailView: View {
         return photos
     }
 
+    private func deleteSelected(_ session: Session) {
+        let ids = selection
+        selection = []
+        Task { await library.deletePhotos(ids, in: session.id) }
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button(isSelecting ? "Done" : "Select") {
-                isSelecting.toggle()
-                if !isSelecting { selection = [] }
+                withAnimation(Theme.quick) {
+                    isSelecting.toggle()
+                    if !isSelecting { selection = [] }
+                }
             }
             .accessibilityIdentifier("grid.select")
             Menu {
@@ -139,58 +138,84 @@ struct SessionDetailView: View {
                 Button { exportRequest = ExportRequest(mode: .all) } label: { Label("Export All to Photos", systemImage: "square.and.arrow.up") }
                 Button { exportRequest = ExportRequest(mode: .favorites) } label: { Label("Export Favorites", systemImage: "heart") }
                 Divider()
-                Button { showingInfo = true } label: { Label("Session Info", systemImage: "info.circle") }
+                Button { showingInfo = true } label: { Label("Shoot Info", systemImage: "info.circle") }
             } label: {
                 Image(systemName: favoritesOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
             }
-            .accessibilityLabel("Filter and sort")
+            .accessibilityLabel("Filter, sort and export")
         }
+    }
+
+    private func reviewAction(_ session: Session) -> some View {
+        Button {
+            reviewing = true
+        } label: {
+            Label(reviewTitle(session), systemImage: "rectangle.stack")
+                .font(.headline)
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, Theme.Space.xl)
+                .frame(minHeight: 50)
+                .background(Theme.brandAccent, in: Capsule())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier("grid.review")
+        .padding(.bottom, Theme.Space.m)
+        .transition(.opacity)
+    }
+
+    private func reviewTitle(_ session: Session) -> String {
+        let undecided = session.photos.count { !$0.isFavorite && !$0.isMarkedForDeletion }
+        return undecided == session.photoCount ? "Review \(session.photoCount) photos" : "Continue review"
     }
 
     private func selectionBar(_ session: Session, visible: [SessionPhoto]) -> some View {
-        HStack(spacing: 20) {
-            Button(selection.count == visible.count ? "Deselect All" : "Select All") {
-                selection = selection.count == visible.count ? [] : Set(visible.map(\.id))
+        BottomActionBar {
+            HStack(spacing: Theme.Space.l) {
+                Button(selection.count == visible.count ? "Deselect All" : "Select All") {
+                    selection = selection.count == visible.count ? [] : Set(visible.map(\.id))
+                }
+                .font(.subheadline.weight(.medium))
+                .accessibilityIdentifier("grid.selectAll")
+                Spacer()
+                Text("\(selection.count)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer()
+                barButton("heart", label: "Favorite selected") {
+                    let ids = selection
+                    let allFavorite = ids.allSatisfy { id in session.photo(id: id)?.isFavorite == true }
+                    Haptics.decision()
+                    Task { await library.setFavorite(!allFavorite, photoIDs: ids, in: session.id) }
+                }
+                barButton("square.and.arrow.up", label: "Export selected", identifier: "grid.exportSelected") {
+                    exportRequest = ExportRequest(mode: .selected(selection))
+                }
+                barButton("trash", label: "Delete selected", tint: Theme.destructive) {
+                    if environment.settings.confirmDeletion { confirmingDelete = true } else { deleteSelected(session) }
+                }
             }
-            .accessibilityIdentifier("grid.selectAll")
-            Spacer()
-            Text("\(selection.count) selected")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button {
-                let ids = selection
-                let allFavorite = ids.allSatisfy { id in session.photo(id: id)?.isFavorite == true }
-                Task { await library.setFavorite(!allFavorite, photoIDs: ids, in: session.id) }
-            } label: {
-                Image(systemName: "heart")
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityLabel("Favorite selected")
-            Button {
-                exportRequest = ExportRequest(mode: .selected(selection))
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityLabel("Export selected")
-            .accessibilityIdentifier("grid.exportSelected")
-            Button(role: .destructive) {
-                if environment.settings.confirmDeletion { confirmingDelete = true } else { deleteSelected(session) }
-            } label: {
-                Image(systemName: "trash")
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityLabel("Delete selected")
+            .foregroundStyle(Theme.textPrimary)
         }
-        .font(.body)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.bar)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func barButton(_ symbol: String, label: String, tint: Color = Theme.textPrimary, identifier: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: Theme.touchTarget, height: Theme.touchTarget)
+        }
+        .buttonStyle(.pressable(scale: 0.9))
+        .disabled(selection.isEmpty)
+        .opacity(selection.isEmpty ? 0.4 : 1)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier ?? "")
     }
 }
 
-struct PhotoCell: View {
+/// Square thumbnail with a subtle selected state and small status marks.
+struct PhotoThumbnail: View {
     @Environment(AppEnvironment.self) private var environment
     let photo: SessionPhoto
     let sessionID: UUID
@@ -205,33 +230,31 @@ struct PhotoCell: View {
             }
             .clipped()
             .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 4) {
-                    if photo.isFavorite {
-                        Image(systemName: "heart.fill").foregroundStyle(.pink)
-                    }
-                    if photo.isMarkedForDeletion {
-                        Image(systemName: "trash.fill").foregroundStyle(.red)
-                    }
-                    if photo.isExported {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    }
+                HStack(spacing: 3) {
+                    if photo.isFavorite { Image(systemName: "heart.fill").foregroundStyle(Theme.favorite) }
+                    if photo.isExported { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.textPrimary.opacity(0.9)) }
                 }
-                .font(.caption)
-                .shadow(radius: 2)
-                .padding(6)
+                .font(.caption2)
+                .shadow(color: .black.opacity(0.6), radius: 2)
+                .padding(5)
+            }
+            .overlay {
+                if isSelected {
+                    Rectangle().strokeBorder(Theme.brandAccent, lineWidth: 3)
+                }
             }
             .overlay(alignment: .topTrailing) {
                 if isSelecting {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
-                        .foregroundStyle(isSelected ? Theme.accent : Color.white)
-                        .shadow(radius: 2)
-                        .padding(6)
+                        .foregroundStyle(isSelected ? Theme.brandAccent : Theme.textPrimary)
+                        .shadow(color: .black.opacity(0.5), radius: 2)
+                        .padding(5)
                 }
             }
-            .opacity(photo.isMarkedForDeletion ? 0.45 : 1)
+            .opacity(photo.isMarkedForDeletion ? 0.4 : 1)
             .contentShape(Rectangle())
-            .accessibilityLabel("Photo \(photo.sequence)" + (photo.isFavorite ? ", favorite" : "") + (photo.isMarkedForDeletion ? ", marked for deletion" : ""))
+            .accessibilityLabel("Photo \(photo.sequence)" + (photo.isFavorite ? ", favorite" : "") + (photo.isMarkedForDeletion ? ", rejected" : ""))
     }
 }
 
@@ -255,7 +278,7 @@ struct SessionInfoSheet: View {
                 Section("Photos") {
                     LabeledContent("Photos", value: "\(session.photoCount)")
                     LabeledContent("Favorites", value: "\(session.favoriteCount)")
-                    LabeledContent("Marked for deletion", value: "\(session.markedForDeletionCount)")
+                    LabeledContent("Rejected", value: "\(session.markedForDeletionCount)")
                     LabeledContent("Exported", value: "\(session.exportedCount)")
                     if let first = session.photos.first {
                         LabeledContent("Size", value: "\(first.pixelWidth) × \(first.pixelHeight)")
@@ -265,15 +288,18 @@ struct SessionInfoSheet: View {
                     }
                 }
                 Section("Shoot settings") {
-                    LabeledContent("Start delay", value: session.configuration.startDelay == .zero ? "Off" : session.configuration.startDelay.shortLabel)
-                    LabeledContent("Interval", value: session.configuration.interval == .zero ? "Fastest" : session.configuration.interval.shortLabel)
+                    LabeledContent("Delay", value: session.configuration.value(for: .delay))
+                    LabeledContent("Interval", value: session.configuration.value(for: .interval))
                     LabeledContent("Shots", value: session.configuration.shotCount.map(String.init) ?? "Unlimited")
                 }
             }
-            .navigationTitle("Session Info")
+            .scrollContentBackground(.hidden)
+            .background(Theme.backgroundElevated)
+            .navigationTitle("Shoot Info")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { storage = await environment.library.storageUsed(for: session.id) }
         }
+        .presentationBackground(Theme.backgroundElevated)
     }
 }

@@ -36,7 +36,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Shoot")
                 } footer: {
-                    Text("Delay, interval and shot count are set on the Camera tab and remembered for the next shoot.")
+                    Text("Delay, interval and shots are set on the Camera tab and remembered for the next shoot.")
                 }
                 Section("Gallery") {
                     Toggle("Open session after shoot", isOn: $settings.autoOpenSessionAfterShoot)
@@ -50,11 +50,14 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                    Text("Photos stay on this device until you export them to your Photos library.")
+                    LabeledContent("Privacy", value: "On-device only")
+                    Text("Photos stay on this phone until you export them. Nothing is uploaded and there is no account.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.backgroundPrimary)
             .navigationTitle("Settings")
             .task(id: environment.library.sessions.count) { storageUsed = await environment.library.storageUsed() }
             .onChange(of: settings.cameraConfiguration) { _, configuration in
@@ -98,7 +101,9 @@ struct StorageSessionsView: View {
                 }
             }
         }
-        .navigationTitle("Manage Sessions")
+        .scrollContentBackground(.hidden)
+        .background(Theme.backgroundPrimary)
+        .navigationTitle("Manage Shoots")
         .task(id: environment.library.sessions.count) {
             for session in environment.library.sessions {
                 sizes[session.id] = await environment.library.storageUsed(for: session.id)

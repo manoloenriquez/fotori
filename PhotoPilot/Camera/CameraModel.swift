@@ -9,6 +9,8 @@ final class CameraModel {
         case starting
         case running
         case paused
+        /// Camera exists and access is undetermined: show the primer, don't prompt yet.
+        case permissionNeeded
         case denied
         case unavailable(String)
         case failed(String)
@@ -41,6 +43,7 @@ final class CameraModel {
     @ObservationIgnored private var focusIndicatorHideTask: Task<Void, Never>?
     @ObservationIgnored private var preferredPosition: CameraPosition
     @ObservationIgnored private var isConfigured = false
+    @ObservationIgnored private var hasRequestedAccess = false
 
     init(engine: CameraEngine, preferredPosition: CameraPosition = .back) {
         self.engine = engine
@@ -84,6 +87,11 @@ final class CameraModel {
             }
         }
         if !isConfigured {
+            let hasCamera = CameraDevices.hasCamera(at: .back) || CameraDevices.hasCamera(at: .front)
+            if hasCamera, !hasRequestedAccess, CameraPermissions.status == .notDetermined {
+                status = .permissionNeeded
+                return
+            }
             status = .starting
             do {
                 try await engine.configure(position: preferredPosition)
@@ -105,6 +113,12 @@ final class CameraModel {
             }
         }
         await engine.start()
+    }
+
+    /// Called from the primer's button: prompts, then configures.
+    func requestAccess() async {
+        hasRequestedAccess = true
+        await activate()
     }
 
     func suspend() async {

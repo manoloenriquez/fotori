@@ -22,6 +22,9 @@ final class AppSettings {
     var countdownSounds: Bool { didSet { defaults.set(countdownSounds, forKey: Key.countdownSounds) } }
     var haptics: Bool { didSet { defaults.set(haptics, forKey: Key.haptics) } }
 
+    // Onboarding
+    var hasCompletedOnboarding: Bool { didSet { defaults.set(hasCompletedOnboarding, forKey: Key.onboarding) } }
+
     // Gallery
     var autoOpenSessionAfterShoot: Bool { didSet { defaults.set(autoOpenSessionAfterShoot, forKey: Key.autoOpenSession) } }
     var confirmDeletion: Bool { didSet { defaults.set(confirmDeletion, forKey: Key.confirmDeletion) } }
@@ -39,6 +42,7 @@ final class AppSettings {
             .flatMap { try? JSONDecoder().decode(ShootConfiguration.self, from: $0) } ?? .default
         countdownSounds = defaults.object(forKey: Key.countdownSounds) as? Bool ?? true
         haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
+        hasCompletedOnboarding = defaults.bool(forKey: Key.onboarding)
         autoOpenSessionAfterShoot = defaults.object(forKey: Key.autoOpenSession) as? Bool ?? true
         confirmDeletion = defaults.object(forKey: Key.confirmDeletion) as? Bool ?? true
     }
@@ -58,6 +62,7 @@ final class AppSettings {
         static let shootConfiguration = "shoot.configuration"
         static let countdownSounds = "shoot.countdownSounds"
         static let haptics = "shoot.haptics"
+        static let onboarding = "onboarding.completed"
         static let autoOpenSession = "gallery.autoOpenSessionAfterShoot"
         static let confirmDeletion = "gallery.confirmDeletion"
     }

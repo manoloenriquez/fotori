@@ -1,196 +1,42 @@
 import SwiftUI
 
-/// Bottom third of the camera screen: configuration chips and the big Start / Stop.
-struct ShootControlsView: View {
-    @Environment(AppEnvironment.self) private var environment
-    let camera: CameraModel
-
-    @State private var isConfiguring = false
-    @State private var startError: String?
-    @State private var startCount = 0
-
-    private var shoot: ShootEngine { environment.shoot }
-    private var settings: AppSettings { environment.settings }
-
-    private var canStart: Bool {
-        #if targetEnvironment(simulator)
-        true
-        #else
-        camera.isPreviewAvailable
-        #endif
-    }
+/// "23 / 50", elapsed time, and hints while a shoot is running.
+struct ShootProgressView: View {
+    let state: ShootState
 
     var body: some View {
-        VStack(spacing: 14) {
-            switch shoot.state {
-            case .idle, .finished:
-                idleControls
-            case .countdown:
-                countdownControls
-            case .shooting(let progress):
-                shootingControls(progress)
-            case .paused(let progress, let reason):
-                pausedControls(progress, reason: reason)
-            case .finishing(let progress):
-                finishingControls(progress)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .sheet(isPresented: $isConfiguring) {
-            @Bindable var settings = settings
-            ShootConfigurationSheet(configuration: $settings.shootConfiguration)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Theme.surface)   // solid: the yellow Start button must not bleed through
-        }
-        .alert("Can't start", isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(startError ?? "")
-        }
-    }
-
-    // MARK: Idle
-
-    private var idleControls: some View {
-        VStack(spacing: 16) {
-            ConfigurationChips(configuration: settings.shootConfiguration) { isConfiguring = true }
-                .disabled(shoot.state.isActive)
-            HStack {
-                Color.clear.frame(width: 52, height: 52)
-                Spacer()
-                Button(action: start) {
-                    Text("Start")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Theme.onAccent)
-                        .frame(width: 92, height: 92)
-                        .background(Theme.accent, in: Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 3).padding(-5))
+        VStack(spacing: Theme.Space.s) {
+            if let progress = state.progress {
+                ShotCounter(progress: progress)
+                HStack(spacing: Theme.Space.m) {
+                    ElapsedTime(since: progress.startedAt)
+                    if progress.limitedByDevice {
+                        Label("Interval limited by device", systemImage: "tortoise")
+                            .font(.caption)
+                            .foregroundStyle(Theme.brandAccent)
+                    }
                 }
-                .buttonStyle(.pressable(scale: 0.92))
-                .sensoryFeedback(.impact(weight: .medium), trigger: startCount)
-                .disabled(!canStart)
-                .opacity(canStart ? 1 : 0.4)
-                .accessibilityIdentifier("shoot.start")
-                Spacer()
-                switchCameraButton
-            }
-        }
-    }
-
-    private var switchCameraButton: some View {
-        Button {
-            Task { await camera.switchCamera() }
-        } label: {
-            Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90.camera")
-                .font(.title2)
-                .frame(width: 52, height: 52)
-                .background(Theme.control, in: Circle())
-        }
-        .buttonStyle(.pressable)
-        .foregroundStyle(.white)
-        .disabled(!camera.canSwitchCamera || !camera.isPreviewAvailable)
-        .opacity(camera.canSwitchCamera && camera.isPreviewAvailable ? 1 : 0.35)
-        .accessibilityLabel("Switch camera")
-    }
-
-    private func start() {
-        do {
-            try shoot.start(settings.shootConfiguration, mirrorFrontPhotos: settings.mirrorFrontPhotos)
-            startCount += 1
-        } catch {
-            startError = error.localizedDescription
-        }
-    }
-
-    // MARK: Countdown
-
-    private var countdownControls: some View {
-        VStack(spacing: 12) {
-            Text("Get ready")
-                .font(.headline)
-                .foregroundStyle(.white.opacity(0.8))
-            StopButton(title: "Cancel") { shoot.stop() }
-        }
-    }
-
-    // MARK: Shooting
-
-    private func shootingControls(_ progress: ShotProgress) -> some View {
-        VStack(spacing: 10) {
-            ShotCounter(progress: progress)
-            HStack(spacing: 12) {
-                ElapsedTime(since: progress.startedAt)
-                if progress.limitedByDevice {
-                    Label("Interval limited by device", systemImage: "tortoise")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                if case .paused(_, let reason) = state {
+                    switch reason {
+                    case .cameraInterrupted(let message):
+                        Text("Paused: \(message)")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.brandAccent)
+                            .multilineTextAlignment(.center)
+                    }
                 }
-            }
-            StopButton(title: "Stop") { shoot.stop() }
-        }
-    }
-
-    private func pausedControls(_ progress: ShotProgress, reason: PauseReason) -> some View {
-        VStack(spacing: 10) {
-            ShotCounter(progress: progress)
-            switch reason {
-            case .cameraInterrupted(let message):
-                Text("Paused: \(message)")
-                    .font(.footnote)
-                    .foregroundStyle(.yellow)
-                    .multilineTextAlignment(.center)
-            }
-            HStack(spacing: 24) {
-                Button("Resume") { shoot.resume() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
-                    .foregroundStyle(Theme.onAccent)
-                StopButton(title: "Stop") { shoot.stop() }
+                if case .finishing = state {
+                    Text("Finishing…")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            } else if case .countdown = state {
+                Text("Get in position")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
-    }
-
-    private func finishingControls(_ progress: ShotProgress) -> some View {
-        VStack(spacing: 10) {
-            ShotCounter(progress: progress)
-            HStack(spacing: 8) {
-                ProgressView().tint(.white)
-                Text("Finishing…")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-        }
-    }
-}
-
-// MARK: - Pieces
-
-struct ConfigurationChips: View {
-    let configuration: ShootConfiguration
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 8) {
-                chip("timer", configuration.startDelay == .zero ? "No delay" : configuration.startDelay.shortLabel + " delay")
-                chip("metronome", configuration.interval == .zero ? "Fastest" : "Every " + configuration.interval.shortLabel)
-                chip("photo.on.rectangle", configuration.shotCount.map { "\($0) shots" } ?? "Unlimited")
-            }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.white)
-        }
-        .buttonStyle(.pressable(scale: 0.98))
-        .accessibilityIdentifier("shoot.configure")
-        .accessibilityLabel("Shoot settings")
-    }
-
-    private func chip(_ symbol: String, _ text: String) -> some View {
-        Label(text, systemImage: symbol)
-            .labelStyle(.titleAndIcon)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(Theme.control, in: Capsule())
+        .frame(minHeight: 72)
     }
 }
 
@@ -198,22 +44,24 @@ struct ShotCounter: View {
     let progress: ShotProgress
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
             Text("\(progress.captured)")
-                .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.cameraValue(40))
+                .contentTransition(.numericText())
             if let target = progress.target {
                 Text("/ \(target)")
-                    .font(.system(size: 24, weight: .medium, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(.cameraValue(22))
+                    .foregroundStyle(Theme.textSecondary)
             }
             if progress.failed > 0 {
                 Text("\(progress.failed) failed")
                     .font(.caption)
-                    .foregroundStyle(.orange)
-                    .padding(.leading, 6)
+                    .foregroundStyle(Theme.brandAccent)
+                    .padding(.leading, Theme.Space.xs)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.textPrimary)
+        .animation(Theme.quick, value: progress.captured)
         .accessibilityIdentifier("shoot.counter")
         .accessibilityLabel(progress.target.map { "\(progress.captured) of \($0)" } ?? "\(progress.captured) photos")
     }
@@ -227,35 +75,12 @@ struct ElapsedTime: View {
             let seconds = max(0, Int(context.date.timeIntervalSince(since)))
             Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Theme.textSecondary)
         }
     }
 }
 
-struct StopButton: View {
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.red)
-                    .frame(width: 30, height: 30)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 92, height: 92)
-            .background(Theme.control, in: Circle())
-        }
-        .buttonStyle(.pressable(scale: 0.92))
-        .accessibilityIdentifier("shoot.stop")
-        .accessibilityLabel(title)
-    }
-}
-
-/// Big number on the preview during the countdown; live counter pill while shooting.
+/// Countdown number centred on the viewfinder; a small "recording" pill while shooting.
 struct ShootOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: ShootState
@@ -264,52 +89,55 @@ struct ShootOverlay: View {
         switch state {
         case .countdown(let remaining):
             Text("\(remaining)")
-                .font(.system(size: 160, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .shadow(radius: 12)
+                .font(.countdown)
+                .foregroundStyle(Theme.textPrimary)
+                .shadow(color: .black.opacity(0.5), radius: 16)
                 .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
-                .animation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy, value: remaining)
+                .animation(reduceMotion ? .easeInOut(duration: 0.15) : Theme.settle, value: remaining)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
                 .accessibilityIdentifier("shoot.countdown")
         case .shooting, .finishing:
             VStack {
-                HStack {
-                    Circle().fill(Color.red).frame(width: 10, height: 10)
+                HStack(spacing: 6) {
+                    Circle().fill(Theme.destructive).frame(width: 8, height: 8)
                     Text("Shooting")
                         .font(.caption.weight(.semibold))
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, Theme.Space.m)
                 .padding(.vertical, 6)
-                .background(.black.opacity(0.5), in: Capsule())
-                .padding(.top, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.top, Theme.Space.m)
                 Spacer()
             }
+            .transition(.opacity)
         default:
             EmptyView()
         }
     }
 }
 
-/// Summary shown when a shoot ends (unless the session auto-opens).
+/// Shown when a shoot ends (unless the session auto-opens).
 struct ShootSummaryCard: View {
     let summary: ShootSummary
     let onView: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Theme.Space.m) {
             Text(headline)
                 .font(.headline)
+                .multilineTextAlignment(.center)
             if summary.failed > 0 {
                 Text("\(summary.failed) capture\(summary.failed == 1 ? "" : "s") failed")
                     .font(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.brandAccent)
             }
-            HStack(spacing: 16) {
+            HStack(spacing: Theme.Space.l) {
                 if summary.sessionID != nil {
                     Button("View session", action: onView)
                         .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
+                        .tint(Theme.brandAccent)
                         .foregroundStyle(Theme.onAccent)
                         .accessibilityIdentifier("shoot.viewSession")
                 }
@@ -318,10 +146,10 @@ struct ShootSummaryCard: View {
                     .accessibilityIdentifier("shoot.done")
             }
         }
-        .foregroundStyle(.white)
-        .padding(16)
+        .foregroundStyle(Theme.textPrimary)
+        .padding(Theme.Space.l)
         .frame(maxWidth: .infinity)
-        .background(Theme.control, in: RoundedRectangle(cornerRadius: 16))
+        .background(Theme.backgroundElevated, in: RoundedRectangle(cornerRadius: Theme.Radius.medium))
     }
 
     private var headline: String {

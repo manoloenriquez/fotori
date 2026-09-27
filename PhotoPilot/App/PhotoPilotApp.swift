@@ -11,6 +11,7 @@ struct PhotoPilotApp: App {
             RootTabView()
                 .environment(environment)
                 .preferredColorScheme(.dark)
+                .tint(Theme.brandAccent)
                 .task { await environment.library.load() }
                 .onChange(of: scenePhase) { _, phase in
                     // `.inactive` is deliberately ignored: a notification banner or Control

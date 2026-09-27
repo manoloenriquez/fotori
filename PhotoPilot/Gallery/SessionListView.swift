@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// A photo library, not a file browser: large cover images grouped by day.
 struct SessionListView: View {
     @Environment(AppEnvironment.self) private var environment
 
@@ -10,42 +11,60 @@ struct SessionListView: View {
 
     private var library: SessionLibrary { environment.library }
 
+    private var groups: [(title: String, sessions: [Session])] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: library.sessions) { calendar.startOfDay(for: $0.createdAt) }
+        return grouped.keys.sorted(by: >).map { day in
+            let title: String = if calendar.isDateInToday(day) { "Today" }
+                else if calendar.isDateInYesterday(day) { "Yesterday" }
+                else { day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) }
+            return (title, grouped[day] ?? [])
+        }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 if library.sessions.isEmpty {
-                    ContentUnavailableView {
-                        Label("No sessions yet", systemImage: "photo.stack")
-                    } description: {
-                        Text("Photos from each shoot are collected here. Start one from the Camera tab.")
-                    } actions: {
-                        Button("Go to Camera") { environment.selectedTab = .camera }
-                    }
+                    EmptyState(
+                        symbol: "camera.aperture",
+                        title: "No shoots yet.",
+                        message: "Your photoshoots will appear here.",
+                        actionTitle: "Open Camera"
+                    ) { environment.selectedTab = .camera }
                 } else {
-                    List {
-                        ForEach(library.sessions) { session in
-                            NavigationLink(value: session.id) {
-                                SessionRow(session: session)
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) { deleting = session } label: { Label("Delete", systemImage: "trash") }
-                                Button { beginRename(session) } label: { Label("Rename", systemImage: "pencil") }
-                                    .tint(.blue)
-                            }
-                            .contextMenu {
-                                Button { beginRename(session) } label: { Label("Rename", systemImage: "pencil") }
-                                Button(role: .destructive) { deleting = session } label: { Label("Delete Session", systemImage: "trash") }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: Theme.Space.xl, pinnedViews: []) {
+                            ForEach(groups, id: \.title) { group in
+                                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                                    Text(group.title)
+                                        .font(.headline)
+                                        .foregroundStyle(Theme.textSecondary)
+                                        .padding(.horizontal, Theme.Space.l)
+                                    ForEach(group.sessions) { session in
+                                        NavigationLink(value: session.id) {
+                                            SessionCard(session: session)
+                                        }
+                                        .buttonStyle(.pressable(scale: 0.98))
+                                        .contextMenu {
+                                            Button { beginRename(session) } label: { Label("Rename", systemImage: "pencil") }
+                                            Button(role: .destructive) { deleting = session } label: { Label("Delete Shoot", systemImage: "trash") }
+                                        }
+                                        .padding(.horizontal, Theme.Space.l)
+                                    }
+                                }
                             }
                         }
+                        .padding(.vertical, Theme.Space.m)
                     }
-                    .listStyle(.plain)
                 }
             }
+            .background(Theme.backgroundPrimary)
             .navigationTitle("Sessions")
             .navigationDestination(for: UUID.self) { id in
                 SessionDetailView(sessionID: id)
             }
-            .alert("Rename Session", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            .alert("Rename Shoot", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Title", text: $renameTitle)
                 Button("Save") {
                     if let session = renaming { Task { await library.rename(session.id, to: renameTitle) } }
@@ -58,7 +77,7 @@ struct SessionListView: View {
                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Delete Session", role: .destructive) {
+                Button("Delete Shoot", role: .destructive) {
                     if let session = deleting { Task { await library.delete(session.id) } }
                     deleting = nil
                 }
@@ -79,43 +98,56 @@ struct SessionListView: View {
     }
 }
 
-struct SessionRow: View {
+/// Large cover image, title, one line of metadata.
+struct SessionCard: View {
     @Environment(AppEnvironment.self) private var environment
     let session: Session
 
+    static let coverPixelSize = 1200
+
     var body: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                if let cover = session.coverPhoto {
-                    LoadedImage(url: environment.library.thumbnailURL(cover, in: session.id), maxPixelSize: ImageLoader.thumbnailPixelSize)
-                } else {
-                    Color(white: 0.15)
-                    Image(systemName: "photo").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Color.clear
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .overlay {
+                    if let cover = session.coverPhoto {
+                        LoadedImage(url: environment.library.photoURL(cover, in: session.id), maxPixelSize: Self.coverPixelSize)
+                    } else {
+                        Theme.backgroundElevated
+                        Image(systemName: "photo").font(.title).foregroundStyle(Theme.textTertiary)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.medium))
+            .overlay(alignment: .topTrailing) {
+                if session.favoriteCount > 0 {
+                    Label("\(session.favoriteCount)", systemImage: "heart.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(.horizontal, Theme.Space.s)
+                        .padding(.vertical, 5)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .padding(Theme.Space.s)
                 }
             }
-            .frame(width: 64, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
                     .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(session.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Theme.textSecondary)
             }
+            .padding(.horizontal, Theme.Space.xs)
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("session.row")
     }
 
     private var subtitle: String {
         var parts = ["\(session.photoCount) photo\(session.photoCount == 1 ? "" : "s")"]
-        if session.favoriteCount > 0 { parts.append("\(session.favoriteCount) favorite\(session.favoriteCount == 1 ? "" : "s")") }
         if session.markedForDeletionCount > 0 { parts.append("\(session.markedForDeletionCount) to delete") }
+        parts.append(session.createdAt.formatted(.dateTime.hour().minute()))
         return parts.joined(separator: " · ")
     }
 }
