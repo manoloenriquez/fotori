@@ -1,0 +1,93 @@
+# XcodeGen spec. Regenerate with `xcodegen generate` after editing or after adding/removing files.
+# PhotoPilot.xcodeproj and the generated Info.plist are not committed.
+name: PhotoPilot
+options:
+  bundleIdPrefix: com.manoloenriquez
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # Team lives here so it survives `xcodegen generate`.
+    DEVELOPMENT_TEAM: L8Y7B5Z7EQ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    # App module: main actor by default. Anything that runs on an AVFoundation or
+    # file queue is explicitly `nonisolated`, `@concurrent`, or an actor.
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Bump CURRENT_PROJECT_VERSION for every TestFlight upload; App Store Connect rejects duplicates.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  PhotoPilot:
+    type: application
+    platform: iOS
+    sources:
+      - path: PhotoPilot
+        excludes:
+          - "Info.plist"
+    info:
+      path: PhotoPilot/Info.plist
+      properties:
+        CFBundleDisplayName: PhotoPilot
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIRequiredDeviceCapabilities:
+          - arm64
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: PhotoPilot uses the camera to take your photos during a shoot. Photos stay on this device until you export them.
+        NSPhotoLibraryAddUsageDescription: PhotoPilot adds only the photos you choose to export to your Photos library. It never reads your library.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.manoloenriquez.photopilot
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  PhotoPilotTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PhotoPilotTests
+    dependencies:
+      - target: PhotoPilot
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.manoloenriquez.PhotoPilotTests
+        GENERATE_INFOPLIST_FILE: YES
+  PhotoPilotUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: PhotoPilotUITests
+    dependencies:
+      - target: PhotoPilot
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.manoloenriquez.PhotoPilotUITests
+        TEST_TARGET_NAME: PhotoPilot
+        GENERATE_INFOPLIST_FILE: YES
+        # XCTestCase subclasses must stay nonisolated.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+schemes:
+  PhotoPilot:
+    build:
+      targets:
+        PhotoPilot: all
+        PhotoPilotTests: [test]
+        PhotoPilotUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PhotoPilotTests
+        - PhotoPilotUITests
