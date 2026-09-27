@@ -35,10 +35,8 @@ final class AppSettings {
         resolutionTier = ResolutionTier(rawValue: defaults.string(forKey: Key.resolutionTier) ?? "") ?? .standard
         showGrid = defaults.bool(forKey: Key.showGrid)
         mirrorFrontPhotos = defaults.object(forKey: Key.mirrorFrontPhotos) as? Bool ?? true
-        var configuration = defaults.data(forKey: Key.shootConfiguration)
+        shootConfiguration = defaults.data(forKey: Key.shootConfiguration)
             .flatMap { try? JSONDecoder().decode(ShootConfiguration.self, from: $0) } ?? .default
-        configuration.shotCount = nil   // shoots run until Stop
-        shootConfiguration = configuration
         countdownSounds = defaults.object(forKey: Key.countdownSounds) as? Bool ?? true
         haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
         autoOpenSessionAfterShoot = defaults.object(forKey: Key.autoOpenSession) as? Bool ?? true

@@ -30,12 +30,13 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Start delay", value: settings.shootConfiguration.startDelay == .zero ? "Off" : settings.shootConfiguration.startDelay.shortLabel)
                     LabeledContent("Interval", value: settings.shootConfiguration.interval == .zero ? "Fastest" : settings.shootConfiguration.interval.shortLabel)
+                    LabeledContent("Shots", value: settings.shootConfiguration.shotCount.map(String.init) ?? "Unlimited")
                     Toggle("Countdown sounds", isOn: $settings.countdownSounds)
                     Toggle("Haptics", isOn: $settings.haptics)
                 } header: {
                     Text("Shoot")
                 } footer: {
-                    Text("Delay and interval are set on the Camera tab and remembered for the next shoot. Every shoot runs until you press Stop.")
+                    Text("Delay, interval and shot count are set on the Camera tab and remembered for the next shoot.")
                 }
                 Section("Gallery") {
                     Toggle("Open session after shoot", isOn: $settings.autoOpenSessionAfterShoot)

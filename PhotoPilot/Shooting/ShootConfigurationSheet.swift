@@ -8,6 +8,7 @@ struct ShootConfigurationSheet: View {
 
     @State private var customDelay = false
     @State private var customInterval = false
+    @State private var customCount = false
 
     var body: some View {
         NavigationStack {
@@ -40,9 +41,17 @@ struct ShootConfigurationSheet: View {
                 } footer: {
                     Text("Time from one photo to the next. Very short intervals depend on the camera and are shown as “limited by device” when the hardware can’t keep up.")
                 }
-                Section {
-                    Label("Shoots until you press Stop", systemImage: "infinity")
-                        .foregroundStyle(.secondary)
+                Section("Number of shots") {
+                    PresetChips(
+                        options: ShootConfiguration.countPresets.map { ($0, $0.map(String.init) ?? "Unlimited") },
+                        selection: configuration.shotCount,
+                        isCustom: $customCount
+                    ) { configuration.shotCount = $0 }
+                    if customCount {
+                        Stepper(value: shotCount, in: ShootConfiguration.customCountRange, step: 5) {
+                            LabeledContent("Shots", value: "\(configuration.shotCount ?? 1)")
+                        }
+                    }
                 }
             }
             .navigationTitle("Shoot")
@@ -57,6 +66,7 @@ struct ShootConfigurationSheet: View {
         .onAppear {
             customDelay = !ShootConfiguration.delayPresets.contains(configuration.startDelay)
             customInterval = !ShootConfiguration.intervalPresets.contains(configuration.interval)
+            customCount = !ShootConfiguration.countPresets.contains(configuration.shotCount)
         }
     }
 
@@ -71,6 +81,13 @@ struct ShootConfigurationSheet: View {
         Binding(
             get: { max(0.5, configuration.interval.totalSeconds) },
             set: { configuration.interval = .milliseconds(Int(($0 * 1000).rounded())) }
+        )
+    }
+
+    private var shotCount: Binding<Int> {
+        Binding(
+            get: { configuration.shotCount ?? 10 },
+            set: { configuration.shotCount = $0 }
         )
     }
 }

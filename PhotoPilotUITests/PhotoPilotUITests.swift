@@ -20,24 +20,15 @@ final class PhotoPilotUITests: XCTestCase {
 
     @MainActor
     func testShootReviewAndExportLoop() {
-        // Configure: no delay, fastest interval. Shoots run until Stop.
+        // Configure: no delay, fastest interval, 10 shots.
         app.buttons["shoot.configure"].tap()
         app.buttons["Off"].firstMatch.tap()
         app.buttons["Fastest"].firstMatch.tap()
-        XCTAssertFalse(app.staticTexts["Number of shots"].exists)
+        app.buttons["10"].firstMatch.tap()
         app.buttons["shoot.configure.done"].tap()
 
         app.buttons["shoot.start"].tap()
-        let stop = app.buttons["shoot.stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        let counter = app.descendants(matching: .any).matching(identifier: "shoot.counter").firstMatch
-        let enough = NSPredicate { _, _ in
-            let n = Int(counter.label.components(separatedBy: " ").first ?? "") ?? 0
-            return n >= 8
-        }
-        expectation(for: enough, evaluatedWith: nil)
-        waitForExpectations(timeout: 30)
-        stop.tap()
+        XCTAssertTrue(app.buttons["shoot.stop"].waitForExistence(timeout: 5))
 
         // The session auto-opens in the Sessions tab when the shoot finishes.
         let reviewButton = app.buttons["grid.review"]
@@ -48,14 +39,13 @@ final class PhotoPilotUITests: XCTestCase {
         reviewButton.tap()
         let progress = app.staticTexts["review.progress"]
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
-        XCTAssertTrue(progress.label.hasPrefix("1 / "))
-        let total = progress.label.replacingOccurrences(of: "1 / ", with: "")
+        XCTAssertEqual(progress.label, "1 / 10")
         app.buttons["review.keep"].tap()
         app.buttons["review.delete"].tap()
         app.buttons["review.favorite"].tap()
-        XCTAssertEqual(progress.label, "4 / \(total)")
+        XCTAssertEqual(progress.label, "4 / 10")
         app.buttons["review.undo"].tap()
-        XCTAssertEqual(progress.label, "3 / \(total)")
+        XCTAssertEqual(progress.label, "3 / 10")
         app.buttons["review.favorite"].tap()
 
         let card = app.descendants(matching: .any).matching(identifier: "review.card").firstMatch
