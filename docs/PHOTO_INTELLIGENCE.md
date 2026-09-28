@@ -1,7 +1,7 @@
 # Photo Intelligence — design record (v0.3)
 
 **Status:** design + phased implementation, 2026-09-27. Read `PRD.md` first.
-**Scope:** one shared analysis layer that powers **PhotoPilot Picks** and **Search**, and later Moments-based albums, Smart Capture and framing/pose features.
+**Scope:** one shared analysis layer that powers **Fotori Picks** and **Search**, and later Moments-based albums, Smart Capture and framing/pose features.
 **Non-goals:** any cloud path, any judgement of people (attractiveness, body, age, ethnicity, gender presentation), any "AI score" UI.
 
 The product stays *your personal photographer*. The intelligence layer exists so that 150 photos feel like 18 moments and 10–15 worth looking at, and so "I remember the photo but not where it is" becomes *type what you remember → see the photo*.
@@ -19,7 +19,7 @@ The product stays *your personal photographer*. The intelligence layer exists so
 | `SessionLibrary` (main actor cache) | `sessions`, mutations forwarded to the store, `apply(event)`. | Add a second consumer of events by fanning them out from `SessionLibrary` (`onEvent` hook) rather than opening a second store stream (the store supports a single subscriber). |
 | `AppEnvironment` | Builds settings, camera, store, library, shoot, `imageLoader`. | Builds `PhotoIntelligence` once, wires `library.onEvent`, `shoot` activity, `settings`; exposes `intelligence` to views. |
 | `AppSettings` | `@Observable` over `UserDefaults`. | Adds `picksEnabled`, `analyzeAutomatically`, `photoSearchEnabled` (indexing) + the dev flag `intelligenceUIEnabled` (see G). |
-| `SessionDetailView` | Grid + `reviewAction` capsules (Review / Continue Shoot) + Filter menu + `SessionInfoSheet`. | Picks entry: a compact status row under the header ("18 Moments · Picks ready") that opens `PicksView`; menu item "PhotoPilot Picks". Status states in E. |
+| `SessionDetailView` | Grid + `reviewAction` capsules (Review / Continue Shoot) + Filter menu + `SessionInfoSheet`. | Picks entry: a compact status row under the header ("18 Moments · Picks ready") that opens `PicksView`; menu item "Fotori Picks". Status states in E. |
 | `SessionListView` | Day-grouped `SessionCard`s, `NavigationStack(path:)`, `sessionToOpen`. | Search field (`.searchable`) on this screen; results grid pushes into the owning session. Subtle "Picks" mark on cards when ready. |
 | `PhotoReviewView` / `ReviewSession` | Full-screen card review; decisions via `setReviewDecision`. | Untouched. Picks actions reuse `library.setFavorite` / `setReviewDecision`; opening a photo from Picks/Search uses the existing grid/review, no new viewer. |
 | `ImageLoader` | Bounded decode + `NSCache`. | Reused for every Picks/Search thumbnail; analysis has its own decoder (different pixel sizes, off the UI cache). |
@@ -166,7 +166,7 @@ User-facing decisions (favorite, reject, "choose this alternative") are **not** 
 
 ---
 
-## E. PhotoPilot Picks
+## E. Fotori Picks
 
 **Pipeline per session.**
 1. *Vision stage* for every photo (bounded, incremental, resumable; already-analysed photos are skipped).
@@ -205,13 +205,13 @@ enum PickReason: String, Generable { case sharper, eyesOpen, cleanerFraming, ful
 ```
 Validation: every label must be one of the ≤ 4 labels we sent (`A`…`D`), `ranking` must be a permutation, reasons must reference sent labels. Any violation → the whole verdict is discarded and the deterministic order stands (`assessment = nil`, logged). **Combination:** the model's `best` wins only if its deterministic rank is within the top 2 and it is not hard-excluded; otherwise deterministic wins and the model's reason text is not shown. Reasons shown to the user are the controlled enum's wording ("Sharper frame", "Eyes open", …), never free text.
 
-**UI.** `SessionDetailView` gets one quiet row under the header: `18 Moments · Picks ready ›` / `Analyzing… 84 / 183` / `Picks paused (Low Power Mode)` / `Picks not available for this shoot` (failed, with Retry in the menu). It opens `PicksView`: title "PhotoPilot Picks", subtitle "12 recommended from 183 photos", a 2-column grid of the picks (photo dominates), then "Favorites" if any. Tapping a pick opens `MomentDetailView`: large photo, the reason line in secondary text, "Alternatives" strip (siblings ordered by rank, "+5" opens all), actions Favorite / Reject / Choose this one / View in shoot. "Export Picks" in the toolbar reuses `ExportSheet(mode: .selected)`. Nothing is ever deleted by Picks.
+**UI.** `SessionDetailView` gets one quiet row under the header: `18 Moments · Picks ready ›` / `Analyzing… 84 / 183` / `Picks paused (Low Power Mode)` / `Picks not available for this shoot` (failed, with Retry in the menu). It opens `PicksView`: title "Fotori Picks", subtitle "12 recommended from 183 photos", a 2-column grid of the picks (photo dominates), then "Favorites" if any. Tapping a pick opens `MomentDetailView`: large photo, the reason line in secondary text, "Alternatives" strip (siblings ordered by rank, "+5" opens all), actions Favorite / Reject / Choose this one / View in shoot. "Export Picks" in the toolbar reuses `ExportSheet(mode: .selected)`. Nothing is ever deleted by Picks.
 
 ---
 
 ## F. Search
 
-**Index (Q13–Q15).** `PhotoSearchIndex` (actor) holds one `SearchDocument` per photo, built from the manifest (session id/title, date, favorite, rejected, lens, camera side, run count) plus, when present, the sidecar (framing, person count, scene tags, semantic tags, description, moment id, quality category). Documents are derived from the two source files and rebuilt at launch (few hundred µs per photo), so there is no third store to keep consistent: a photo is in the index iff it is in a manifest; a delete or rename just replays the session. Core Spotlight is **not** used for photos in V1 because nothing in the SDK makes a named index invisible to system Spotlight, and PhotoPilot's photos and their descriptions must not appear in the system search of a shared or borrowed phone. A future opt-in "Show shoots in Spotlight" can index *session titles only* through `CSSearchableIndex(name: "sessions", protectionClass: .completeUntilFirstUserAuthentication)`; documented in §L, not built.
+**Index (Q13–Q15).** `PhotoSearchIndex` (actor) holds one `SearchDocument` per photo, built from the manifest (session id/title, date, favorite, rejected, lens, camera side, run count) plus, when present, the sidecar (framing, person count, scene tags, semantic tags, description, moment id, quality category). Documents are derived from the two source files and rebuilt at launch (few hundred µs per photo), so there is no third store to keep consistent: a photo is in the index iff it is in a manifest; a delete or rename just replays the session. Core Spotlight is **not** used for photos in V1 because nothing in the SDK makes a named index invisible to system Spotlight, and Fotori's photos and their descriptions must not appear in the system search of a shared or borrowed phone. A future opt-in "Show shoots in Spotlight" can index *session titles only* through `CSSearchableIndex(name: "sessions", protectionClass: .completeUntilFirstUserAuthentication)`; documented in §L, not built.
 
 **Query (Q16).** Two stages that share one executor:
 1. **Intent.** `SearchIntent` (Generable): `sessionTitle: String?`, `dateRange: {from,to}?`, `relativeDay: .today/.yesterday/.thisWeek?`, `favoritesOnly`, `rejectedOnly`, `lens: String?`, `cameraSide?`, `personCount: .one/.two/.several?`, `framing: FramingCategory?`, `tags: [SemanticTag]` (closed vocabulary), `sceneTerms: [String]`, `sharpestFirst: Bool`. On iOS 26+ with the model available: `LanguageModelSession(instructions: searchV1)` translates the text into `SearchIntent` (greedy sampling, ≤ 200 tokens, ~0.3 s). Otherwise `KeywordIntentParser` (pure, tested) fills the same struct from a synonym table ("fav/favourite/favorites/hearted", "rejected/deleted/trash", "yesterday/today/last week/on 12 May", "0.5x/ultra wide/1x/2x/3x/5x", "full body/full-body/head to toe", "both of us/two of us/two people/couple", "selfie/front camera", "walking/seated/standing/jumping/looking at the camera", scene words). The model path is *also* passed the same synonym table in its instructions so both agree on the vocabulary.

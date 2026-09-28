@@ -1,7 +1,7 @@
-# PhotoPilot
+# Fotori
 
 Native iOS camera app for shooting yourself without a photographer: put the iPhone on a
-tripod, pick a countdown, an interval and a shot count, press Start, and PhotoPilot keeps
+tripod, pick a countdown, an interval and a shot count, press Start, and Fotori keeps
 taking photos into a photoshoot session. Review hundreds of shots fast, keep the good
 ones, and export only those to Apple Photos. Everything stays on the device.
 

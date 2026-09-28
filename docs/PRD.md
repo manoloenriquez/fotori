@@ -1,16 +1,16 @@
-# PhotoPilot — Product Requirements Document
+# Fotori — Product Requirements Document
 
 **Status:** v0.3 — v0.2 plus the Photo Intelligence layer (Picks, Moments, Search) built and unit-tested behind a development flag (see `docs/PHOTO_INTELLIGENCE.md`). Real-camera paths not yet run on hardware.
 **Last updated:** 2026-09-27
 **Audience:** coding agents and contributors. Read this, then `AGENTS.md` and `docs/ARCHITECTURE.md`, before changing anything.
 
-> Naming: a later design brief called the app "Posely". The owner chose to keep **PhotoPilot** for now (code, bundle id `com.manoloenriquez.photopilot`, display name). Do not rename without being asked.
+> Naming: the product is **Fotori** (renamed from PhotoPilot on 2026-09-28; a design brief once called it "Posely"). Everything user-facing says Fotori: display name, in-app text, spoken cues, permission prompts, privacy policy. **Internal identifiers keep the old name on purpose:** the Xcode project, targets, scheme and module (`PhotoPilot`), the source folders, the log subsystem, and the bundle id `com.manoloenriquez.photopilot` (changing it would create a new App Store Connect app, orphan the TestFlight history, and drop existing users' shoots, which live in the bundle's container). Do not rename those without being asked.
 
 ---
 
 ## 1. Product
 
-**One line:** your personal photographer. Put the iPhone down, walk into frame, and PhotoPilot takes many good photos of you; then it helps you find the few worth keeping.
+**One line:** your personal photographer. Put the iPhone down, walk into frame, and Fotori takes many good photos of you; then it helps you find the few worth keeping.
 
 **Problem.** Solo travellers, couples, outfit and lifestyle creators want lots of photos of themselves without asking a stranger. The system Camera's timer takes one shot (or a burst) and dumps everything into the Photos library, where reviewing 150 near-identical frames is slow.
 
@@ -149,7 +149,7 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 | Sounds: beeps on 3-2-1, start tone, done / stopped tones | ✅ | Generated in memory; no bundled assets. |
 | Audible with the ringer switch off | ✅ | Playback audio session mixed with other audio. The user started a hands-free shoot and cannot see the phone. |
 | Turn audio off from the camera | ✅ | Speaker button on the viewfinder: **Voice & sounds** (default) · **Sounds only** · **Silent**. Maps onto the two Settings toggles, which stay for fine control. The button turns accent when Silent. |
-| Silent really is silent | 🔶 | In **Silent**, PhotoPilot asks iOS to suppress its shutter where the law allows. With sounds on, the tick replaces the shutter. Voice-only (a Settings combination) keeps iOS's shutter so every photo still has a cue. Where suppression is not allowed (e.g. Japan, Korea) iOS's shutter always plays. |
+| Silent really is silent | 🔶 | In **Silent**, Fotori asks iOS to suppress its shutter where the law allows. With sounds on, the tick replaces the shutter. Voice-only (a Settings combination) keeps iOS's shutter so every photo still has a cue. Where suppression is not allowed (e.g. Japan, Korea) iOS's shutter always plays. |
 | Capture tick **replaces** the system shutter where iOS allows suppression; where it doesn't (e.g. Japan, Korea) the system shutter plays and nothing is added | 🔶 | `isShutterSoundSuppressionSupported` check per capture; never two sounds per photo. Needs a device. |
 | First-shoot hint on the viewfinder ("After you tap Start you'll have 10 s…") until the first shoot saves photos | ✅ | |
 
@@ -218,7 +218,7 @@ Design record: `docs/PHOTO_INTELLIGENCE.md` (API verification, data model, ranki
 | Analysis never blocks or slows capture | ✅ | Triggered by store events after a photo is appended; the coordinator pauses while any shoot is active, in Low Power Mode and under critical thermal state; bounded to 2 concurrent Vision jobs. |
 | Derived data is versioned and rebuildable | ✅ | Per-stage version constants; a mismatched stage is recomputed, others kept. "Reanalyze library" deletes the sidecars. |
 | Moments: near-identical sequential frames grouped conservatively | ✅ | Sequential single pass; feature-print distance + time gap + lens continuity; blur-tolerant attach; never merges across non-adjacent photos. |
-| PhotoPilot Picks without Apple Intelligence | ✅ | Deterministic rank per Moment (sharpness, Apple face capture quality, exposure, subject completeness, aesthetics tie-break); hard exclusions for blur and trusted closed eyes; favorites always included; rejected never picked. |
+| Fotori Picks without Apple Intelligence | ✅ | Deterministic rank per Moment (sharpness, Apple face capture quality, exposure, subject completeness, aesthetics tie-break); hard exclusions for blur and trusted closed eyes; favorites always included; rejected never picked. |
 | Picks with Apple Intelligence (iOS 27, image-capable model) | 🔶 | `ModelEnhancer` → `SystemLanguageModelClient`: structured verdict over ≤ 4 labelled frames of one Moment, validated by `PickAssessmentValidator`, applied only when it agrees with the deterministic top 2; descriptions + tags for Moment representatives only. Ran on the iOS 27 simulator (2026-09-28): the model reports image understanding, verdicts and descriptions came back valid with no failures. Still unmeasured on hardware: latency, thermal, battery. |
 | Picks UI: status row → Picks grid → Moment detail with alternatives, favorite / reject / choose / export | ✅ | Reasons use a fixed vocabulary ("Sharper frame", "Eyes open", …). Nothing is ever deleted by Picks. |
 | Search by natural language, results are photos | ✅ | `SearchIntent` from the keyword parser instantly, replaced by the model's interpretation (iOS 26+) only when it differs; one local executor over the `SearchDocument` index; the results grid resolves every id against the library at render time. The model can only refine the keyword intent, never override it (an iOS 27 simulator run caught it misreading "full body" as "two people"). |
@@ -247,7 +247,7 @@ Gate: **no user-visible AI features until the full loop is signed off on a physi
 
 ## 8. Open questions
 
-- Final product name (PhotoPilot vs. Posely) and a real app icon.
+- A real app icon for the Fotori brand (the current one is a placeholder mark).
 - Which features become Pro, and the pricing model.
 - Whether "Unlimited" should become the default shot count (the owner briefly preferred run-until-Stop, then restored Shots). v0.2 keeps 25: Unlimited always needs a walk back to stop until a remote exists.
 - Whether 10 s is the right first-time delay — validate with Scenarios A and B in `docs/DEVICE_TESTING.md`.

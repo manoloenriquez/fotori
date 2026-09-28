@@ -18,11 +18,11 @@ struct PicksView: View {
             if let session, let analysis, let picks = analysis.picks {
                 content(session, analysis, picks)
             } else {
-                EmptyState(symbol: "sparkles", title: "No Picks yet", message: "PhotoPilot is still looking through this shoot.")
+                EmptyState(symbol: "sparkles", title: "No Picks yet", message: "Fotori is still looking through this shoot.")
             }
         }
         .background(Theme.backgroundPrimary)
-        .navigationTitle("PhotoPilot Picks")
+        .navigationTitle("Fotori Picks")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let picks = analysis?.picks, !picks.pickPhotoIDs.isEmpty {

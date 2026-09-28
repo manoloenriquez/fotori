@@ -8,7 +8,7 @@ nonisolated enum AnalysisPipeline {
     /// Vision + image-signal stage (`VisionStage`).
     static let visionVersion = 1
     /// Moment clustering (`SessionAnalysis.momentsVersion`).
-    static let momentsVersion = 1
+    static let momentsVersion = 2   // 2: Moment ids are the first photo id
     /// Deterministic ranking and pick selection (`SessionPicks.version`).
     static let picksVersion = 1
     /// Foundation Models semantic stage (`SemanticStage.version`); bump with the prompt.

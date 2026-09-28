@@ -55,6 +55,14 @@ import Testing
         #expect(MomentClusterer.cluster(inputs).map(\.count) == [2, 1])
     }
 
+    @Test func momentIDsAreStableAcrossReclustering() {
+        let inputs = (0..<6).map { input($0, seconds: Double($0) * (($0 == 3) ? 30 : 1), print: [0, 0]) }
+        let first = MomentClusterer.cluster(inputs).map(\.id)
+        let second = MomentClusterer.cluster(inputs).map(\.id)
+        #expect(first == second)
+        #expect(first.first == inputs[0].photoID)
+    }
+
     @Test func emptyAndSingle() {
         #expect(MomentClusterer.cluster([]).isEmpty)
         #expect(MomentClusterer.cluster([input(0, seconds: 0, print: [0, 0])]).count == 1)

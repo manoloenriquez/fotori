@@ -152,7 +152,7 @@ struct SessionDetailView: View {
                 Button { exportRequest = ExportRequest(mode: .favorites) } label: { Label("Export Favorites", systemImage: "heart") }
                 Divider()
                 if picksVisible {
-                    NavigationLink(value: PicksRoute(sessionID: sessionID)) { Label("PhotoPilot Picks", systemImage: "sparkles") }
+                    NavigationLink(value: PicksRoute(sessionID: sessionID)) { Label("Fotori Picks", systemImage: "sparkles") }
                     Button { Task { await environment.intelligence.reanalyze(sessionID) } } label: { Label("Reanalyze Shoot", systemImage: "arrow.clockwise") }
                 }
                 Button { showingInfo = true } label: { Label("Shoot Info", systemImage: "info.circle") }

@@ -79,7 +79,7 @@ struct ExportSheet: View {
             ContentUnavailableView {
                 Label("Photos access is off", systemImage: "photo.badge.exclamationmark")
             } description: {
-                Text("PhotoPilot needs permission to add photos to your library. Your photos are still safe in this app.")
+                Text("Fotori needs permission to add photos to your library. Your photos are still safe in this app.")
             } actions: {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     Link("Open Settings", destination: url).buttonStyle(.borderedProminent)

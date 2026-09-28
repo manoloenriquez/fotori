@@ -1,4 +1,7 @@
-# PhotoPilot — Agent Guide
+# Fotori — Agent Guide
+
+## Naming
+The product is **Fotori**. Code identifiers (project, targets, scheme, module `PhotoPilot`, folders, bundle id `com.manoloenriquez.photopilot`, log subsystem) intentionally keep the old name; user-facing text always says Fotori. See `docs/PRD.md`.
 
 ## Purpose
 Tripod self-photography app: countdown → automatic interval capture into app-owned

@@ -48,7 +48,7 @@ nonisolated struct ShootStatusContent: Equatable, Sendable {
                                       unit: summary.continued ? "more" : unit, detail: total)
         case .backgrounded:
             return ShootStatusContent(kind: .stopped, title: "SHOOT ENDED", value: "\(summary.captured)",
-                                      unit: "saved", detail: "PhotoPilot was closed")
+                                      unit: "saved", detail: "Fotori was closed")
         case .storageFull:
             return ShootStatusContent(kind: .stopped, title: "SHOOT STOPPED", value: "\(summary.captured)",
                                       unit: "saved", detail: "Storage full")

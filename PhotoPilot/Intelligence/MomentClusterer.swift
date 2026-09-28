@@ -42,7 +42,9 @@ nonisolated enum MomentClusterer {
                 open = (moment, current.representative, input)
             } else {
                 if let current = open { moments.append(current.moment) }
-                let moment = Moment(id: UUID(), photoIDs: [input.photoID], startedAt: input.capturedAt, endedAt: input.capturedAt,
+                // A Moment is named after its first photo, so rebuilding Picks after a favorite or
+                // reject keeps the same id and an open Moment screen doesn't lose its Moment.
+                let moment = Moment(id: input.photoID, photoIDs: [input.photoID], startedAt: input.capturedAt, endedAt: input.capturedAt,
                                     representativePhotoID: input.photoID, recommendedPhotoIDs: [], reasonsByPhotoID: [:], assessment: nil)
                 open = (moment, input, input)
             }

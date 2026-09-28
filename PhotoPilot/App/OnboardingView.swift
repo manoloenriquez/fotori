@@ -11,7 +11,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: Theme.Space.xxl) {
                 Spacer()
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("PhotoPilot")
+                    Text("Fotori")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.brandAccent)
                         .textCase(.uppercase)
@@ -22,7 +22,7 @@ struct OnboardingView: View {
                 }
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     step("iphone.and.arrow.forward", "Set your phone down.")
-                    step("camera.aperture", "PhotoPilot automatically takes your photos.")
+                    step("camera.aperture", "Fotori automatically takes your photos.")
                     step("heart", "Pick your favorites. Review a whole shoot in seconds.")
                 }
                 Spacer()

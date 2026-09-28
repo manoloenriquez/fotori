@@ -53,7 +53,7 @@ Log lines are under subsystem `com.manoloenriquez.photopilot` (Console → filte
 ## v0.2 — distance shooting, feedback, Continue Shoot
 
 - [ ] **Silent switch on**, voice + sounds on: "Starting in 10 seconds", beeps on 3-2-1, a start tone, a soft tick per photo, "Halfway", "Five left", "Done. 25 photos." are all audible from 3 m.
-- [ ] Capture sound: exactly **one** sound per photo. In most regions that is PhotoPilot's tick (the system shutter is suppressed). Where suppression isn't allowed (test with a Japan/Korea device if available) the system shutter plays and no tick is added. Record which one you hear: ______
+- [ ] Capture sound: exactly **one** sound per photo. In most regions that is Fotori's tick (the system shutter is suppressed). Where suppression isn't allowed (test with a Japan/Korea device if available) the system shutter plays and no tick is added. Record which one you hear: ______
 - [ ] Speaker button → **Silent**: no voice, no beeps, no tick **and no system shutter** (outside JP/KR). Button shows the struck-through speaker in yellow. **Sounds only**: beeps and ticks, no voice.
 - [ ] Landscape setup: with the phone sideways on the tripod, the grid / speaker / options / flip icons, the lens numbers and "Start" all read upright; the layout itself doesn't move. Photos come out landscape.
 - [ ] Music playing in another app keeps playing (mixed), and speech is still intelligible.

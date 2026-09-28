@@ -23,7 +23,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     # Bump CURRENT_PROJECT_VERSION for every TestFlight upload; App Store Connect rejects duplicates.
     MARKETING_VERSION: "0.3.0"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
 targets:
   PhotoPilot:
     type: application
@@ -35,7 +35,7 @@ targets:
     info:
       path: PhotoPilot/Info.plist
       properties:
-        CFBundleDisplayName: PhotoPilot
+        CFBundleDisplayName: Fotori
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
@@ -46,8 +46,8 @@ targets:
         UIRequiredDeviceCapabilities:
           - arm64
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: PhotoPilot uses the camera to take your photos during a shoot. Photos stay on this device until you export them.
-        NSPhotoLibraryAddUsageDescription: PhotoPilot adds only the photos you choose to export to your Photos library. It never reads your library.
+        NSCameraUsageDescription: Fotori uses the camera to take your photos during a shoot. Photos stay on this device until you export them.
+        NSPhotoLibraryAddUsageDescription: Fotori adds only the photos you choose to export to your Photos library. It never reads your library.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.manoloenriquez.photopilot

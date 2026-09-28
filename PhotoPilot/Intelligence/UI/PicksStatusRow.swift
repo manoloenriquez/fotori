@@ -19,7 +19,7 @@ struct PicksStatusRow: View {
                         let failed = progress?.failed ?? 0
                         Text("\(moments) Moment\(moments == 1 ? "" : "s") · \(picks) Pick\(picks == 1 ? "" : "s")" + (failed > 0 ? " · \(failed) skipped" : ""))
                         Spacer()
-                        Text("PhotoPilot Picks")
+                        Text("Fotori Picks")
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     }
                     .frame(minHeight: Theme.touchTarget)

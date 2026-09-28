@@ -120,7 +120,7 @@ struct CameraView: View {
                 CameraUnavailableView(
                     symbol: "camera.fill",
                     title: "Camera access is off",
-                    message: "PhotoPilot needs the camera to take your photos. Turn it on in Settings.",
+                    message: "Fotori needs the camera to take your photos. Turn it on in Settings.",
                     showsSettingsLink: true
                 )
             case .unavailable(let message):
@@ -238,13 +238,13 @@ struct CameraView: View {
         .padding(.bottom, Theme.Space.m)
     }
 
-    /// "After you tap Start you'll have 10 s to get into position. PhotoPilot takes 25 photos."
+    /// "After you tap Start you'll have 10 s to get into position. Fotori takes 25 photos."
     private var firstShootHint: String {
         let configuration = settings.shootConfiguration
         let delay = configuration.startDelay == .zero
             ? "Shooting starts as soon as you tap Start."
             : "After you tap Start you'll have \(configuration.startDelay.shortLabel) to get into position."
-        let shots = configuration.shotCount.map { "PhotoPilot then takes \($0) photos." } ?? "PhotoPilot keeps taking photos until you tap Stop."
+        let shots = configuration.shotCount.map { "Fotori then takes \($0) photos." } ?? "Fotori keeps taking photos until you tap Stop."
         return delay + " " + shots
     }
 
@@ -535,7 +535,7 @@ struct CameraPermissionPrimer: View {
                     .foregroundStyle(Theme.textSecondary)
                 Text("Allow camera access")
                     .font(.title3.weight(.semibold))
-                Text("PhotoPilot takes your photos with the camera. They stay on this phone until you export them.")
+                Text("Fotori takes your photos with the camera. They stay on this phone until you export them.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)

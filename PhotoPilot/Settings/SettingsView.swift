@@ -66,14 +66,14 @@ struct SettingsView: View {
                 } header: {
                     Text("Shoot feedback")
                 } footer: {
-                    Text("So you can follow the shoot from a distance: a spoken countdown, “Halfway”, “Five left” and “Done”, plus countdown beeps and a soft tick for each photo. They play even when your iPhone is on silent. With both off, PhotoPilot also silences the camera shutter where the law allows. You can also switch these from the speaker button on the Camera tab.")
+                    Text("So you can follow the shoot from a distance: a spoken countdown, “Halfway”, “Five left” and “Done”, plus countdown beeps and a soft tick for each photo. They play even when your iPhone is on silent. With both off, Fotori also silences the camera shutter where the law allows. You can also switch these from the speaker button on the Camera tab.")
                 }
                 Section("General") {
                     Toggle("Haptics", isOn: $settings.haptics)
                 }
                 if settings.intelligenceUIEnabled {
                     Section {
-                        Toggle("PhotoPilot Picks", isOn: $settings.picksEnabled)
+                        Toggle("Fotori Picks", isOn: $settings.picksEnabled)
                         Toggle("Analyze new shoots automatically", isOn: $settings.analyzeAutomatically)
                         Toggle("Photo Search", isOn: $settings.photoSearchEnabled)
                         Button("Reanalyze Library") { Task { await environment.intelligence.reanalyzeLibrary() } }
@@ -86,7 +86,7 @@ struct SettingsView: View {
                 }
                 if channel == .testFlight {
                     Section {
-                        Toggle("PhotoPilot Picks & Search", isOn: $settings.intelligenceUIEnabled)
+                        Toggle("Fotori Picks & Search", isOn: $settings.intelligenceUIEnabled)
                             .onChange(of: settings.intelligenceUIEnabled) { _, on in
                                 // Beta on = analyse shoots as they finish; off = stop starting new work.
                                 settings.analyzeAutomatically = on
