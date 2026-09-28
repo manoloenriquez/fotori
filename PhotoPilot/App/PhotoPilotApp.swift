@@ -13,6 +13,12 @@ struct PhotoPilotApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.brandAccent)
                 .task {
+                    // Beta features are switched on from TestFlight's Settings › Beta; an App
+                    // Store install over a TestFlight one keeps its defaults, so reset them.
+                    if await DistributionChannel.current() == .appStore {
+                        environment.settings.intelligenceUIEnabled = false
+                        environment.settings.analyzeAutomatically = false
+                    }
                     await environment.library.load()
                     await environment.intelligence.start()
                 }

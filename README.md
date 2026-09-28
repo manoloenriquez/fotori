@@ -83,3 +83,8 @@ Personal project; not licensed for external distribution.
 ## Photo Intelligence (v0.3)
 
 Picks, Moments and Search are built and tested but hidden behind Settings › Developer › *Photo Intelligence UI* (debug builds) or the `--intelligence-ui` launch argument until the camera loop passes `docs/DEVICE_TESTING.md`. Design record and answers to the design questions: `docs/PHOTO_INTELLIGENCE.md`.
+
+
+## TestFlight
+
+Release steps, tester notes and the privacy text: `docs/TESTFLIGHT.md`, `docs/PRIVACY.md`.

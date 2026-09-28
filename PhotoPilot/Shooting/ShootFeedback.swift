@@ -81,14 +81,12 @@ nonisolated enum ShootCues {
 
 /// Plays cues through a playback audio session mixed with other audio, so they are heard
 /// with the ringer switch off: the user started a hands-free shoot and cannot see the
-/// phone. Voice and sounds are separate settings.
+/// phone. Voice and sounds are separate settings. Settings are read here on the main actor;
+/// everything that touches audio happens on `ShootAudioOutput`'s own queue.
 final class ShootAnnouncer: ShootFeedback {
     var voiceEnabled: () -> Bool
     var soundsEnabled: () -> Bool
-
-    private let synthesizer = AVSpeechSynthesizer()
-    private var players: [ShootTone: AVAudioPlayer] = [:]
-    private var isSessionActive = false
+    private let output = ShootAudioOutput()
 
     init(voiceEnabled: @escaping () -> Bool = { true }, soundsEnabled: @escaping () -> Bool = { true }) {
         self.voiceEnabled = voiceEnabled
@@ -113,19 +111,52 @@ final class ShootAnnouncer: ShootFeedback {
             }
         }
         guard !wanted.isEmpty else { return }
-        activateSession()
-        for cue in wanted {
-            switch cue {
-            case .tone(let tone):
-                let player = players[tone] ?? makePlayer(tone)
-                players[tone] = player
-                player?.currentTime = 0
-                player?.play()
-            case .speech(let text):
-                let utterance = AVSpeechUtterance(string: text)
-                utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.language.languageCode.map { "\($0.identifier)" } ?? "en")
-                utterance.preUtteranceDelay = 0.15
-                synthesizer.speak(utterance)
+        output.play(wanted)
+    }
+}
+
+/// Owns the audio session, the tone players and the speech synthesizer, and touches them only
+/// on its serial queue. On a device, activating the session and starting speech from the main
+/// thread inside Swift concurrency logged "can lead to UI unresponsiveness" and
+/// "unsafeForcedSync called from Swift Concurrent context" around every countdown.
+nonisolated final class ShootAudioOutput: @unchecked Sendable {
+    // All mutable state below is confined to `queue`.
+    private let queue = DispatchQueue(label: "com.manoloenriquez.photopilot.shoot-audio", qos: .userInitiated)
+    private let synthesizer = AVSpeechSynthesizer()
+    private var players: [ShootTone: AVAudioPlayer] = [:]
+    private var isSessionActive = false
+    private var interruptionObserver: (any NSObjectProtocol)?
+
+    init() {
+        // iOS deactivates our session on interruptions (calls, Siri, backgrounding): note it so
+        // the next cue activates it again instead of assuming it is still on.
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            self?.queue.async { self?.isSessionActive = false }
+        }
+    }
+
+    deinit {
+        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
+    }
+
+    func play(_ cues: [ShootCue]) {
+        queue.async { [self] in
+            activateSession()
+            for cue in cues {
+                switch cue {
+                case .tone(let tone):
+                    let player = players[tone] ?? makePlayer(tone)
+                    players[tone] = player
+                    player?.currentTime = 0
+                    player?.play()
+                case .speech(let text):
+                    let utterance = AVSpeechUtterance(string: text)
+                    utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.language.languageCode.map { "\($0.identifier)" } ?? "en")
+                    utterance.preUtteranceDelay = 0.15
+                    synthesizer.speak(utterance)
+                }
             }
         }
     }

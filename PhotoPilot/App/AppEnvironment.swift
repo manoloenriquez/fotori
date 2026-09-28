@@ -69,8 +69,13 @@ final class AppEnvironment {
         continuingSessionID = nil
     }
 
+    /// UI-test hook; compiled out of release builds.
     private static var isUITesting: Bool {
+        #if DEBUG
         ProcessInfo.processInfo.arguments.contains("--ui-testing")
+        #else
+        false
+        #endif
     }
 
     /// UI tests must not touch the user's real preferences.

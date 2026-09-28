@@ -58,8 +58,12 @@ final class AppSettings {
         hasCompletedFirstShoot = defaults.bool(forKey: Key.firstShoot)
         haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
         hasCompletedOnboarding = defaults.bool(forKey: Key.onboarding)
-        let uiEnabled = defaults.object(forKey: Key.intelligenceUI) as? Bool
-            ?? ProcessInfo.processInfo.arguments.contains("--intelligence-ui")
+        #if DEBUG
+        let launchFlag = ProcessInfo.processInfo.arguments.contains("--intelligence-ui")
+        #else
+        let launchFlag = false
+        #endif
+        let uiEnabled = defaults.object(forKey: Key.intelligenceUI) as? Bool ?? launchFlag
         intelligenceUIEnabled = uiEnabled
         picksEnabled = defaults.object(forKey: Key.picksEnabled) as? Bool ?? true
         // Off until the development gate opens: analysing a library nobody can see wastes battery.

@@ -5,6 +5,7 @@ struct SettingsView: View {
 
     @State private var storageUsed: Int64?
     @State private var confirmingDeleteAll = false
+    @State private var channel: DistributionChannel = .appStore
     #if DEBUG
     @State private var evalRunning = false
     @State private var evalReport: String?
@@ -83,6 +84,20 @@ struct SettingsView: View {
                         Text("Photo Intelligence runs on this iPhone using Apple's on-device frameworks. Your photos and their descriptions never leave the device. " + environment.intelligence.availability.searchCapabilityDescription)
                     }
                 }
+                if channel == .testFlight {
+                    Section {
+                        Toggle("PhotoPilot Picks & Search", isOn: $settings.intelligenceUIEnabled)
+                            .onChange(of: settings.intelligenceUIEnabled) { _, on in
+                                // Beta on = analyse shoots as they finish; off = stop starting new work.
+                                settings.analyzeAutomatically = on
+                                if on { Task { await environment.intelligence.start() } }
+                            }
+                    } header: {
+                        Text("Beta")
+                    } footer: {
+                        Text("Early features for TestFlight testers. Photo Intelligence analyzes your shoots on this iPhone after they finish; nothing leaves the device. Tell us what Picks got right and wrong.")
+                    }
+                }
                 #if DEBUG
                 Section {
                     Toggle("Photo Intelligence UI", isOn: $settings.intelligenceUIEnabled)
@@ -120,6 +135,7 @@ struct SettingsView: View {
             .background(Theme.backgroundPrimary)
             .navigationTitle("Settings")
             .task(id: environment.library.sessions.count) { storageUsed = await environment.library.storageUsed() }
+            .task { channel = await DistributionChannel.current() }
             .onChange(of: settings.cameraConfiguration) { _, configuration in
                 Task { await environment.camera.apply(configuration: configuration) }
             }

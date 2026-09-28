@@ -1,5 +1,9 @@
 # Device test checklist
 
+## First device run (2026-09-28, owner's iPhone, from Xcode)
+
+From the console log the owner shared: the back **Triple Camera** configured and the session ran; two 25-photo shoots finished with **0 failed captures** (`reason=countReached`); exports of 6 and 12 photos all succeeded; backgrounding paused the camera and it resumed on return. Found and fixed: the shoot audio activated its session and started speech on the main thread inside Swift concurrency ("can lead to UI unresponsiveness", "unsafeForcedSync called from Swift Concurrent context") — all audio now runs on its own serial queue, and the session is re-activated after an interruption. Not yet checked: every box below still needs ticking by hand (lens presets, landscape exports, interruptions by call, timings).
+
 The simulator has no camera, so everything below needs a physical iPhone (iOS 18+).
 Build & run the `PhotoPilot` scheme on the device from Xcode, then work through the list.
 Log lines are under subsystem `com.manoloenriquez.photopilot` (Console → filter by subsystem).
