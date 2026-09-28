@@ -23,6 +23,25 @@ nonisolated struct SearchIntent: Equatable, Sendable {
         self == SearchIntent()
     }
 
+    /// The model refines the keyword parser; it never overrides it. Anything the parser
+    /// recognised stands, and the model only fills fields the parser left empty (tested on the
+    /// iOS 27 simulator: the model read "full body photos from today" as two people with no
+    /// framing, which replacing would have turned into zero results).
+    func refined(by model: SearchIntent) -> SearchIntent {
+        var merged = self
+        if merged.sessionTitle == nil { merged.sessionTitle = model.sessionTitle }
+        if merged.dateRange == nil { merged.dateRange = model.dateRange }
+        merged.favoritesOnly = favoritesOnly || model.favoritesOnly
+        merged.rejectedOnly = rejectedOnly || model.rejectedOnly
+        if merged.lens == nil { merged.lens = model.lens }
+        if merged.cameraSide == nil { merged.cameraSide = model.cameraSide }
+        if merged.personCount == nil { merged.personCount = model.personCount }
+        if merged.framing == nil { merged.framing = model.framing }
+        for tag in model.tags where !merged.tags.contains(tag) { merged.tags.append(tag) }
+        merged.sharpestFirst = sharpestFirst || model.sharpestFirst
+        return merged
+    }
+
     static func normalizeLens(_ raw: String) -> String? {
         let cleaned = raw.lowercased().replacingOccurrences(of: "×", with: "x").replacingOccurrences(of: " ", with: "")
         guard !cleaned.isEmpty else { return nil }

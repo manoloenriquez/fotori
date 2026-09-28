@@ -88,9 +88,16 @@ final class PhotoSearch {
             }
             guard !Task.isCancelled, let self else { return }
             self.isInterpreting = false
-            guard let modelIntent, modelIntent != keyword, !modelIntent.isEmpty else { return }
+            guard let modelIntent else { return }
+            let refined = keyword.refined(by: modelIntent)
+            guard refined != keyword else { return }
+            let refinedResults = SearchExecutor.run(refined, over: self.documents, scope: self.scope)
+            // A refinement that empties a non-empty answer is more likely a misreading than a
+            // better one: keep what the user already sees.
+            guard !refinedResults.isEmpty || self.results.isEmpty else { return }
             self.interpretedByModel = true
-            self.execute(modelIntent)
+            self.intent = refined
+            self.results = refinedResults
         }
     }
 

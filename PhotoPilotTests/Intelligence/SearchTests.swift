@@ -42,6 +42,27 @@ import Testing
     }
 }
 
+@Suite struct SearchIntentRefinementTests {
+    /// Regression from the iOS 27 simulator: the model misread framing as a person count.
+    @Test func modelNeverOverridesWhatTheParserRecognised() {
+        let keyword = KeywordIntentParser.parse("full body photos from today")
+        var model = SearchIntent()
+        model.personCount = .two
+        model.dateRange = SearchIntent.DateRange(from: .distantPast, to: .distantFuture)
+        let refined = keyword.refined(by: model)
+        #expect(refined.framing == .fullBody)
+        #expect(refined.dateRange == keyword.dateRange)
+        #expect(refined.personCount == .two)   // an empty field may be filled
+    }
+
+    @Test func modelAddsPoseTagsTheParserMissed() {
+        let keyword = KeywordIntentParser.parse("photos of me strolling")
+        var model = SearchIntent(); model.tags = [.walking]
+        #expect(keyword.refined(by: model).tags.contains(.walking))
+        #expect(keyword.refined(by: SearchIntent()) == keyword)
+    }
+}
+
 @Suite struct SearchExecutorTests {
     let t0 = Date(timeIntervalSince1970: 1_700_000_000)
 

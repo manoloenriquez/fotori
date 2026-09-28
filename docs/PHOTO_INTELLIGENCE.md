@@ -219,7 +219,7 @@ Validation: every label must be one of the ≤ 4 labels we sent (`A`…`D`), `ra
 
 Officially supported V1 queries: session name · date words · favorites / rejected · lens / front camera · person count (one / two / several) · framing (close-up / half / full body) · scene words that Vision classifies (beach, restaurant, park, indoor/outdoor, …). With the model on an iOS 27 vision-capable device: pose/activity words (walking, seated, standing, jumping, looking at the camera, back to camera). Known unsupported: names of people, emotions, clothing colour, "best"/"prettiest" (mapped to sharpest / picks), free-text relationships.
 
-**UX.** `.searchable` on Sessions ("Search your photos"); empty state shows four example chips; results are a 3-column photo grid with "37 results" and small scope chips *All shoots / This shoot* only when opened from a session. Tapping a result pushes the owning session with that photo highlighted. The field is editable in place for refinement ("favorite walking photos"). No chat UI, no prose answers. Results appear immediately from the keyword parser; when the model is available its interpretation is requested in parallel and replaces the results only if it differs, so the field never waits on generation.
+**UX.** `.searchable` on Sessions ("Search your photos"); empty state shows four example chips; results are a 3-column photo grid with "37 results" and small scope chips *All shoots / This shoot* only when opened from a session. Tapping a result pushes the owning session with that photo highlighted. The field is editable in place for refinement ("favorite walking photos"). No chat UI, no prose answers. Results appear immediately from the keyword parser; when the model is available its interpretation is requested in parallel and can only **refine** the keyword intent: fields the parser recognised stand, the model fills empty ones (typically pose tags), and a refinement that would empty a non-empty result is dropped. Found on the iOS 27 simulator (2026-09-28): the model read "full body photos from today" as *two people, no framing*; letting it replace the parser gave zero results.
 
 ---
 
@@ -293,6 +293,13 @@ Unit (Swift Testing, no Vision needed): `AnalysisStore` round-trip / stage inval
 25. **Flags/gates:** `intelligenceUIEnabled` (dev flag), `picksEnabled`, `analyzeAutomatically`, `photoSearchEnabled`, `#available(iOS 26/27)`, `canImport(FoundationModels)`, `capabilities.contains(.vision)`, simulator CPU pinning.
 
 ---
+
+## iOS 27 simulator run (2026-09-28, iPhone 18 Pro)
+
+- All 172 unit tests and 4 UI tests pass on iOS 27.0.
+- `SystemLanguageModel` reports available **with image understanding** (profile "AFM 3 Core"), so the multimodal path runs on the simulator.
+- A 10-photo shoot: 2 model calls (one verdict, one description), 0 failures. The verdict passed validation; its choice was the deterministic #3, so it was recorded and not applied, as designed. Description: "A green circle on a purple background with text." — accurate for the synthetic frame; tag `indoors` is a guess the synthetic frame can't confirm.
+- Search: see the refinement rule above.
 
 ## Review record
 
