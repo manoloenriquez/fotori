@@ -133,3 +133,55 @@ final class PhotoPilotUITests: XCTestCase {
         XCTAssertEqual(progress.label, "4 / 20")
     }
 }
+
+/// Same loop with the Photo Intelligence development flag on: a shoot is analysed in the
+/// background and Picks open from the grid.
+final class PhotoPilotIntelligenceUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--intelligence-ui"]
+        app.launch()
+    }
+
+    @MainActor
+    func testPicksAppearAfterAShootAndAMomentCanBeChosen() {
+        app.buttons["shoot.delay"].tap()
+        app.buttons["Off"].firstMatch.tap()
+        app.buttons["shoot.interval"].tap()
+        app.buttons["Fast"].firstMatch.tap()
+        app.buttons["shoot.shots"].tap()
+        app.buttons["10"].firstMatch.tap()
+        app.buttons["shoot.start"].tap()
+
+        XCTAssertTrue(app.staticTexts["grid.header"].waitForExistence(timeout: 30))
+        // Analysis runs after the shoot ends; on the simulator Vision runs on the CPU.
+        let open = app.buttons["picks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 90), "Picks never became ready")
+        // The row re-renders as analysis finishes; a tap that lands mid-update can be dropped.
+        let header = app.staticTexts["picks.header"]
+        for _ in 0..<3 where !header.exists {
+            open.tap()
+            _ = header.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(header.exists)
+        XCTAssertTrue(header.label.contains("from 10 photos"), "header was: \(header.label)")
+        let cell = app.buttons["picks.cell"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        cell.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "moment.photo").firstMatch.waitForExistence(timeout: 5))
+        // Favorite the shown frame, then choose an alternative if the Moment has one.
+        app.buttons["moment.favorite"].tap()
+        let alternatives = app.buttons.matching(identifier: "moment.alternative")
+        if alternatives.count > 1 {
+            alternatives.element(boundBy: 1).tap()
+            app.buttons["moment.choose"].tap()
+            XCTAssertTrue(app.staticTexts["Your pick"].waitForExistence(timeout: 5))
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+    }
+}

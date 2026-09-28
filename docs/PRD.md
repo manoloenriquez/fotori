@@ -1,6 +1,6 @@
 # PhotoPilot — Product Requirements Document
 
-**Status:** v0.2 — v0.1 plus tripod-distance shooting, shoot feedback and Continue Shoot, built and verified on the iOS simulator (see `docs/V0.2_TRIPOD_DESIGN.md` for the reasoning). Real-camera paths not yet run on hardware.
+**Status:** v0.3 — v0.2 plus the Photo Intelligence layer (Picks, Moments, Search) built and unit-tested behind a development flag (see `docs/PHOTO_INTELLIGENCE.md`). Real-camera paths not yet run on hardware.
 **Last updated:** 2026-09-27
 **Audience:** coding agents and contributors. Read this, then `AGENTS.md` and `docs/ARCHITECTURE.md`, before changing anything.
 
@@ -201,7 +201,7 @@ Full detail in `docs/ARCHITECTURE.md` and `AGENTS.md`.
 
 ## 6. Quality bar and verification
 
-- **Tests:** 77 Swift Testing unit tests (shoot engine on a manual clock, session store crash safety, review logic, export selection, lens presets, format selection) and 2 XCUITests driving the whole loop on the simulator.
+- **Tests:** 172 Swift Testing unit tests (shoot engine on a manual clock, session store crash safety, review logic, export selection, lens presets, format selection; v0.3: sidecar store, image signals, clustering on synthetic matrices, ranking, verdict validation, keyword parser, search executor, coordinator on fakes, one real-Vision fixture test) and 4 XCUITests (whole loop, Continue Shoot, Picks flow with the development flag).
 - **Commands:** see `README.md`. Validate with the full `xcodebuild … test` before every commit.
 - **Reviews:** each phase went through an independent Codex review with accept/reject triage (owner's standing rule; max two rounds).
 - **Physical device:** `docs/DEVICE_TESTING.md` is the required checklist. Nothing in 3.1 marked 🔶 counts as done until it passes there.
@@ -209,18 +209,36 @@ Full detail in `docs/ARCHITECTURE.md` and `AGENTS.md`.
 
 ---
 
+### 3.9 Photo Intelligence (v0.3, behind a development flag)
+Design record: `docs/PHOTO_INTELLIGENCE.md` (API verification, data model, ranking weights, availability matrix, answers to the 25 design questions). Everything below is built and unit-tested; the **user-visible entry points stay behind `AppSettings.intelligenceUIEnabled` (default off) until `docs/DEVICE_TESTING.md` is signed off**, because the PRD gate on AI features still stands and Vision timings, thermal behaviour and the Foundation Models vision capability can only be measured on hardware.
+
+| Requirement | Status | Notes |
+|---|---|---|
+| One analysis per photo, reused by Picks, Moments, Search and future features | ✅ | `VisionPhotoAnalyzer` (Vision + vImage) → `VisionStage`; optional `SemanticStage` from Foundation Models. Stored in a per-session sidecar `analysis.json` (+ `featureprints.bin`), never in `manifest.json`. |
+| Analysis never blocks or slows capture | ✅ | Triggered by store events after a photo is appended; the coordinator pauses while any shoot is active, in Low Power Mode and under critical thermal state; bounded to 2 concurrent Vision jobs. |
+| Derived data is versioned and rebuildable | ✅ | Per-stage version constants; a mismatched stage is recomputed, others kept. "Reanalyze library" deletes the sidecars. |
+| Moments: near-identical sequential frames grouped conservatively | ✅ | Sequential single pass; feature-print distance + time gap + lens continuity; blur-tolerant attach; never merges across non-adjacent photos. |
+| PhotoPilot Picks without Apple Intelligence | ✅ | Deterministic rank per Moment (sharpness, Apple face capture quality, exposure, subject completeness, aesthetics tie-break); hard exclusions for blur and trusted closed eyes; favorites always included; rejected never picked. |
+| Picks with Apple Intelligence (iOS 27, image-capable model) | 🔶 | `ModelEnhancer` → `SystemLanguageModelClient`: structured verdict over ≤ 4 labelled frames of one Moment, validated by `PickAssessmentValidator`, applied only when it agrees with the deterministic top 2; descriptions + tags for Moment representatives only. Compiles against the iOS 27 SDK; the image path has not run anywhere yet (the booted simulator is iOS 26.3). |
+| Picks UI: status row → Picks grid → Moment detail with alternatives, favorite / reject / choose / export | ✅ | Reasons use a fixed vocabulary ("Sharper frame", "Eyes open", …). Nothing is ever deleted by Picks. |
+| Search by natural language, results are photos | ✅ | `SearchIntent` from the keyword parser instantly, replaced by the model's interpretation (iOS 26+) only when it differs; one local executor over the `SearchDocument` index; the results grid resolves every id against the library at render time. Model interpretation itself is 🔶 (not yet exercised on a device or an iOS 26+ simulator run). |
+| Search without Apple Intelligence | ✅ | Same field, same executor, keyword intent: session names, dates, favorites, rejected, lens, front camera, person count, framing, scene words. |
+| Core Spotlight | ⏳ | **Deliberately not used for photos**: iOS has no app-private Spotlight index and every indexed item is surfaced by system search. A future opt-in may index session titles only. |
+| Privacy statement | ✅ | "Photo Intelligence runs on this iPhone using Apple's on-device frameworks. Your photos and their descriptions never leave the device." Accurate for V1: no Private Cloud Compute path exists in the app. |
+| No judgement of people | ✅ | Prompts forbid it; outputs are closed enums; no numeric score is ever shown. |
+
 ## 7. Roadmap
 
-Gate: **no AI features until the full loop is signed off on a physical iPhone.**
+Gate: **no user-visible AI features until the full loop is signed off on a physical iPhone** (v0.3 ships them behind a development flag; flip `intelligenceUIEnabled`'s default after the device pass).
 
 | Next | Item |
 |---|---|
 | 1 | Device pass of `docs/DEVICE_TESTING.md`; fix what hardware reveals (orientation, lens presets, interval sustainability, memory over 200 shots). |
 | 2 | **Stop and start from a distance:** `AVCaptureEventInteraction` (iOS 17.2+) so a cheap Bluetooth camera remote (it sends volume-up) or the volume buttons can start and stop a shoot through `ShootEngine`. Official API; needs device verification. |
 | 3 | Flash and level indicator. Dynamic Type at accessibility sizes and a VoiceOver walkthrough. |
-| 4 | **Phase 7 — Smart gallery** (technical quality only). `SmartPhotoAnalyzer` producing sharpness, exposure, face/eyes-open, person detected, perceptual hash; runs after capture, never blocks the camera. Scores stored as optional `SessionPhoto` fields. |
-| 5 | **Moments:** cluster near-identical sequential frames (Vision feature prints + capture-time proximity), show a recommended best frame with alternatives underneath ("183 photos → 24 moments"). Never cluster unrelated images aggressively. |
-| 6 | **Best-shot ranking** from measurable criteria only. Show ranked picks, not fake-precision scores. |
+| 4 | Device pass of Photo Intelligence: Vision timings for 25/100/250/500 photos, thermal, memory, whether the model reports image understanding, clustering threshold calibration on real shoots; then enable the flag. |
+| 5 | Picks / search evaluation sets (20–50 Moments with human-preferred frames; query set with expected ids) run through the DEBUG eval harness before each prompt change. |
+| 6 | Smart albums (saved searches), Smart Capture (skip near-duplicates live), framing guidance from `VisionStage` on preview frames. |
 | Later | Smart framing guidance ("Move left", "Step back", "Perfect framing"), pose coach cards ("Pose 2/6 · Turn left") with speech, couples and group modes, Apple Watch remote, StoreKit 2 `FeatureGate` for Pro features. |
 
 **Ethics rule for all intelligence features:** score technical quality only. Never score attractiveness, body shape, beauty, ethnicity or gender presentation. Guidance reads like a photographer, not a model (no "AI score 84", no confidence percentages).

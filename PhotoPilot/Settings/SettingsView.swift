@@ -5,6 +5,38 @@ struct SettingsView: View {
 
     @State private var storageUsed: Int64?
     @State private var confirmingDeleteAll = false
+    #if DEBUG
+    @State private var evalRunning = false
+    @State private var evalReport: String?
+
+    /// Debug only: runs the model evaluation over `Documents/IntelligenceEval` (see
+    /// `IntelligenceEval` for the folder layout; copy it in with Finder / Files).
+    private func runEvaluation() {
+        guard let client = PhotoIntelligence.systemClient() else { evalReport = "No language model on this OS."; return }
+        evalRunning = true
+        let root = URL.documentsDirectory.appending(path: "IntelligenceEval", directoryHint: .isDirectory)
+        let documents = environment.intelligence.search.documents
+        Task {
+            let eval = IntelligenceEval(client: client)
+            let picks = await eval.evaluatePicks(root: root)
+            let search = await eval.evaluateSearch(root: root, documents: documents, useModel: environment.intelligence.availability.languageModel.isAvailable)
+            evalReport = "Picks: \(picks)\nSearch: \(search)\nFolder: \(root.path(percentEncoded: false))"
+            evalRunning = false
+        }
+    }
+    #endif
+
+    private var modelStatus: String {
+        let availability = environment.intelligence.availability
+        switch availability.languageModel {
+        case .available: return availability.imageUnderstanding ? "Available, images" : "Available, text"
+        case .deviceNotEligible: return "Device not eligible"
+        case .appleIntelligenceNotEnabled: return "Apple Intelligence off"
+        case .modelNotReady: return "Model not ready"
+        case .unsupportedOS: return "Needs iOS 26"
+        case .unknown: return "Unknown"
+        }
+    }
 
     var body: some View {
         @Bindable var settings = environment.settings
@@ -38,6 +70,34 @@ struct SettingsView: View {
                 Section("General") {
                     Toggle("Haptics", isOn: $settings.haptics)
                 }
+                if settings.intelligenceUIEnabled {
+                    Section {
+                        Toggle("PhotoPilot Picks", isOn: $settings.picksEnabled)
+                        Toggle("Analyze new shoots automatically", isOn: $settings.analyzeAutomatically)
+                        Toggle("Photo Search", isOn: $settings.photoSearchEnabled)
+                        Button("Reanalyze Library") { Task { await environment.intelligence.reanalyzeLibrary() } }
+                            .disabled(environment.library.sessions.isEmpty)
+                    } header: {
+                        Text("Photo Intelligence")
+                    } footer: {
+                        Text("Photo Intelligence runs on this iPhone using Apple's on-device frameworks. Your photos and their descriptions never leave the device. " + environment.intelligence.availability.searchCapabilityDescription)
+                    }
+                }
+                #if DEBUG
+                Section {
+                    Toggle("Photo Intelligence UI", isOn: $settings.intelligenceUIEnabled)
+                    LabeledContent("Language model", value: modelStatus)
+                    Button(evalRunning ? "Running evaluation…" : "Run intelligence evaluation") { runEvaluation() }
+                        .disabled(evalRunning)
+                    if let evalReport {
+                        Text(evalReport).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                } header: {
+                    Text("Developer")
+                } footer: {
+                    Text("Debug builds only. Picks and Search stay hidden in release builds until the camera loop is signed off on a device (docs/DEVICE_TESTING.md).")
+                }
+                #endif
                 Section("Gallery") {
                     Toggle("Open session after shoot", isOn: $settings.autoOpenSessionAfterShoot)
                     Toggle("Confirm before deleting photos", isOn: $settings.confirmDeletion)

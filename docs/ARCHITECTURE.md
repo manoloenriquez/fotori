@@ -33,7 +33,22 @@ The app target is main-actor by default. Off-main work is explicit:
 5. Every run is bracketed by `beginRun` (persists configuration, run count, `activeRunStartedAt`) and `finishRun` or, if nothing was saved, `abandonRun`. A crash in between is repaired by `reconcile`.
 6. `targetSessionID` is set from `start()` until the run ends; the UI refuses to delete that session.
 
+## Photo Intelligence (v0.3, `PhotoPilot/Intelligence`)
+```
+SessionLibrary.onEvent ── PhotoIntelligence (main actor façade: progress, analyses, search)
+                               │
+                               ├── AnalysisCoordinator (actor) ── VisionPhotoAnalyzer (@concurrent, Vision + ImageSignals)
+                               │        │                          MomentClusterer · PicksRanker (pure)
+                               │        └── ModelEnhancer ── LanguageModelClient (SystemLanguageModelClient, iOS 26/27)
+                               ├── AnalysisStore (actor) ── <session>/analysis.json + featureprints.bin
+                               └── PhotoSearch ── SearchDocument · KeywordIntentParser · SearchExecutor
+```
+- Derived data only: the sidecar never touches `manifest.json`; deleting it is always safe. Stage versions in `AnalysisPipeline` drive recomputation.
+- Never on the capture path: the coordinator reacts to store events after `finishRun`, pauses while `ShootEngine` is active, in Low Power Mode, under critical thermal state and for 10 s after a memory warning; at most two Vision jobs run at once.
+- The model is advisory: `PickAssessmentValidator` rejects any verdict that names a label we did not send, and `PicksAssessmentPolicy` applies it only when it agrees with the deterministic top 2.
+- Search never asks the model for ids: it produces a `SearchIntent`, the executor runs it locally, and the results grid resolves every id against the library at render time.
+- Everything user-visible is behind `AppSettings.intelligenceUIEnabled` until the device pass (see `docs/PHOTO_INTELLIGENCE.md`).
+
 ## Reserved extension points (not built)
-- `PhotoAnalyzing` (Phase 7): an actor that reads photo files through `SessionStore` and writes technical-quality scores, perceptual hashes and cluster ids back as optional `SessionPhoto` fields.
 - Feature gating: premium features will check a single `FeatureGate` backed by StoreKit 2; no core camera, session, review or export path may sit behind it.
 - Watch remote: a `WatchConnectivity` bridge that calls `ShootEngine.start/stop` and mirrors `ShootState`.

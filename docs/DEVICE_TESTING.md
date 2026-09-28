@@ -73,6 +73,21 @@ Run each with someone who hasn't used the app. Record for each: points of confus
 - **E — Outdoor visibility.** Bright daylight, front camera. *Is the plate readable at 2 m and 4 m?*
 - **F — Noisy place.** Street or café. *Are the cues audible, and does anyone find them annoying?*
 
+## v0.3 — Photo Intelligence (enable Settings › Developer › Photo Intelligence UI first)
+
+- [ ] Shoot 25 photos, open the shoot: the row under the header goes "Analyzing · n / 25" → "N Moments · M Picks" without the grid ever stalling. Time from DONE to Picks ready: ______ s.
+- [ ] Start a second shoot while the first is still analysing: the countdown and interval are unaffected (the row shows "Paused while shooting"), analysis resumes after DONE.
+- [ ] Low Power Mode on: row shows "Paused in Low Power Mode"; off: resumes on its own.
+- [ ] Picks on a real shoot (walk 3–5 m, several poses, ~50 photos): Moments look like *poses*, not hue changes; no two different places are merged. Record Moments / photos: ______ / ______. If poses that should be one Moment are split, note the feature-print distance scale in Console (`intelligence` category) for calibration of `ClusteringParameters`.
+- [ ] A deliberately blurred frame (move during capture) never becomes a Pick when a sharp sibling exists; its Moment still shows it under Alternatives.
+- [ ] Close your eyes for one frame: the Moment's reason line says "Eyes open" for the recommended frame (only when the face is large enough; at 4 m expect no eye reading).
+- [ ] Favorite / Reject / Choose in a Moment persist after relaunch; "Choose" survives Reanalyze Shoot.
+- [ ] Export Picks adds exactly the picks to Photos, once.
+- [ ] Settings › Developer › Language model: record the value ______ (expect "Available, images" on an iPhone 15 Pro-class device with Apple Intelligence on iOS 27; otherwise "Available, text" or the reason). With images: after Picks appear, the Moment reason line may change once the model pass finishes; the description shows in search results for words like "walking" / "seated".
+- [ ] Search on the Sessions tab: "favorites", "yesterday", "1x", "full body", "both of us", the shoot's title, "walking" (image-capable devices only) each return the expected photos; every result opens its shoot; deleting a photo removes it from the results; renaming a shoot updates title search.
+- [ ] Timings and thermal: analyse 25 / 100 / 250 / 500-photo shoots (Continue Shoot to build them) and record wall time ______ / ______ / ______ / ______, peak memory ______, thermal state reached ______ (Console: `thermalState`), battery drop ______ %. The camera must stay smooth while a 500-photo analysis runs.
+- [ ] Kill the app mid-analysis: on relaunch the row resumes from the checkpoint (no photo is analysed twice — compare "Analyzing · n / N" with where it stopped).
+
 ## Numbers to record
 
 Presets per camera: ______ · 100 shots @ 0.5 s wall time: ______ · peak memory: ______ ·

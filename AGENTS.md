@@ -25,6 +25,8 @@ third-party packages.
 - Distance view: `ShootStatusContent` (pure wording, tested) → `ShootStatusPlate`, `ShootOverlay`, `CapturePulse`, rotated by `MountOrientation`. Feedback: `ShootEngine` → `ShootFeedback` → `ShootCues` (pure, tested) → `ShootAnnouncer`.
 - Continue Shoot: `AppEnvironment.beginContinue(_:)` → `ShootEngine.start(_:continuing:)` → `SessionStore.nextSequence` / `beginRun` / `finishRun` / `abandonRun`. v0.2 reasoning lives in `docs/V0.2_TRIPOD_DESIGN.md`.
 
+- `PhotoPilot/Intelligence` — Photo Intelligence (v0.3): `AnalysisStore` sidecars, `AnalysisCoordinator`, `VisionPhotoAnalyzer`, `MomentClusterer`, `PicksRanker`, `ModelEnhancer` + `SystemLanguageModelClient` (Foundation Models, iOS 26/27, `#if canImport`), `Search/` (intent, keyword parser, executor, `PhotoSearch`), `UI/` (Picks row, Picks grid, Moment detail, search results). Design record: `docs/PHOTO_INTELLIGENCE.md`.
+
 ## Commands
 - Regenerate project after adding/removing files: `xcodegen generate`
 - Validate: `xcodebuild -project PhotoPilot.xcodeproj -scheme PhotoPilot -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test`
@@ -42,4 +44,6 @@ third-party packages.
 - No haptics during a countdown or capture (the phone is on a tripod); shoot audio uses a playback session so it is heard with the ringer off. Never add a per-photo sound where the system shutter already plays (`CapturedPhoto.shutterSoundSuppressed`).
 - A continued run must never create, rename or delete the target session; a run that saves nothing calls `abandonRun`.
 - Camera permission is never requested at launch: `CameraModel` shows a primer (`.permissionNeeded`) and prompts only from its button.
+- Photo Intelligence is derived data: never write analysis into `manifest.json`; bump the matching `AnalysisPipeline` version when a stage's algorithm or prompt changes. The model never sees photo ids and its outputs are validated against a closed set. Keep the user-visible entry points behind `intelligenceUIEnabled` until the device checklist passes. Run the intelligence UI test with `-only-testing:PhotoPilotUITests/PhotoPilotIntelligenceUITests`.
+- Vision on the simulator: every request is pinned to the CPU (`VisionPhotoAnalyzer.pinToCPUIfNeeded`); requests with no CPU stage there (face capture quality, body pose on some runtimes) fail individually and just blank their signals.
 - Env: none.

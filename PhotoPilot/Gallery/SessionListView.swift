@@ -4,12 +4,14 @@ import SwiftUI
 struct SessionListView: View {
     @Environment(AppEnvironment.self) private var environment
 
-    @State private var path: [UUID] = []
+    @State private var path = NavigationPath()
     @State private var renaming: Session?
     @State private var renameTitle = ""
     @State private var deleting: Session?
 
     private var library: SessionLibrary { environment.library }
+    private var searchVisible: Bool { environment.settings.intelligenceUIEnabled && environment.settings.photoSearchEnabled }
+    @State private var isSearching = false
 
     private var groups: [(title: String, sessions: [Session])] {
         let calendar = Calendar.current
@@ -59,10 +61,22 @@ struct SessionListView: View {
                     }
                 }
             }
+            .overlay {
+                if searchVisible, isSearching {
+                    SearchResultsView(path: $path)
+                }
+            }
             .background(Theme.backgroundPrimary)
             .navigationTitle("Sessions")
+            .modifier(SessionsSearchModifier(enabled: searchVisible, isSearching: $isSearching))
             .navigationDestination(for: UUID.self) { id in
                 SessionDetailView(sessionID: id)
+            }
+            .navigationDestination(for: PicksRoute.self) { route in
+                PicksView(sessionID: route.sessionID)
+            }
+            .navigationDestination(for: MomentRoute.self) { route in
+                MomentDetailView(sessionID: route.sessionID, momentID: route.momentID)
             }
             .alert("Rename Shoot", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Title", text: $renameTitle)
@@ -87,7 +101,7 @@ struct SessionListView: View {
         }
         .onChange(of: environment.sessionToOpen, initial: true) { _, id in
             guard let id else { return }
-            path = [id]
+            path = NavigationPath([id])
             environment.sessionToOpen = nil
         }
     }
@@ -97,6 +111,31 @@ struct SessionListView: View {
         renaming = session
     }
 }
+
+/// `.searchable` only when the development gate is open; otherwise the screen is untouched.
+private struct SessionsSearchModifier: ViewModifier {
+    @Environment(AppEnvironment.self) private var environment
+    let enabled: Bool
+    @Binding var isSearching: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            @Bindable var search = environment.intelligence.search
+            content
+                .searchable(text: $search.query, isPresented: $isSearching, prompt: "Search your photos")
+                .onChange(of: isSearching) { _, active in
+                    if !active { search.query = "" }
+                    if active { search.scope = .all }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Navigation values for the intelligence screens, pushed onto the Sessions stack.
+struct PicksRoute: Hashable { let sessionID: UUID }
+struct MomentRoute: Hashable { let sessionID: UUID; let momentID: UUID }
 
 /// Large cover image, title, one line of metadata.
 struct SessionCard: View {

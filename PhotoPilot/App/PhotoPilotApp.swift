@@ -12,7 +12,13 @@ struct PhotoPilotApp: App {
                 .environment(environment)
                 .preferredColorScheme(.dark)
                 .tint(Theme.brandAccent)
-                .task { await environment.library.load() }
+                .task {
+                    await environment.library.load()
+                    await environment.intelligence.start()
+                }
+                .onChange(of: environment.shoot.state.isActive) { _, _ in
+                    Task { await environment.intelligence.pushConditions() }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     // `.inactive` is deliberately ignored: a notification banner or Control
                     // Center must not stop the camera or a running shoot.

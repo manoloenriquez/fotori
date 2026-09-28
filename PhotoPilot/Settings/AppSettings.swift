@@ -27,6 +27,14 @@ final class AppSettings {
     var hasCompletedFirstShoot: Bool { didSet { defaults.set(hasCompletedFirstShoot, forKey: Key.firstShoot) } }
     var haptics: Bool { didSet { defaults.set(haptics, forKey: Key.haptics) } }
 
+    // Photo Intelligence
+    /// Development gate: the Picks row, the search field and the settings section stay hidden
+    /// until the camera loop is signed off on a physical iPhone (PRD §7). Default off.
+    var intelligenceUIEnabled: Bool { didSet { defaults.set(intelligenceUIEnabled, forKey: Key.intelligenceUI) } }
+    var picksEnabled: Bool { didSet { defaults.set(picksEnabled, forKey: Key.picksEnabled) } }
+    var analyzeAutomatically: Bool { didSet { defaults.set(analyzeAutomatically, forKey: Key.analyzeAutomatically) } }
+    var photoSearchEnabled: Bool { didSet { defaults.set(photoSearchEnabled, forKey: Key.photoSearchEnabled) } }
+
     // Onboarding
     var hasCompletedOnboarding: Bool { didSet { defaults.set(hasCompletedOnboarding, forKey: Key.onboarding) } }
 
@@ -50,6 +58,13 @@ final class AppSettings {
         hasCompletedFirstShoot = defaults.bool(forKey: Key.firstShoot)
         haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
         hasCompletedOnboarding = defaults.bool(forKey: Key.onboarding)
+        let uiEnabled = defaults.object(forKey: Key.intelligenceUI) as? Bool
+            ?? ProcessInfo.processInfo.arguments.contains("--intelligence-ui")
+        intelligenceUIEnabled = uiEnabled
+        picksEnabled = defaults.object(forKey: Key.picksEnabled) as? Bool ?? true
+        // Off until the development gate opens: analysing a library nobody can see wastes battery.
+        analyzeAutomatically = defaults.object(forKey: Key.analyzeAutomatically) as? Bool ?? uiEnabled
+        photoSearchEnabled = defaults.object(forKey: Key.photoSearchEnabled) as? Bool ?? true
         autoOpenSessionAfterShoot = defaults.object(forKey: Key.autoOpenSession) as? Bool ?? true
         confirmDeletion = defaults.object(forKey: Key.confirmDeletion) as? Bool ?? true
     }
@@ -112,5 +127,9 @@ final class AppSettings {
         static let firstShoot = "onboarding.firstShootDone"
         static let autoOpenSession = "gallery.autoOpenSessionAfterShoot"
         static let confirmDeletion = "gallery.confirmDeletion"
+        static let intelligenceUI = "intelligence.uiEnabled"
+        static let picksEnabled = "intelligence.picksEnabled"
+        static let analyzeAutomatically = "intelligence.analyzeAutomatically"
+        static let photoSearchEnabled = "intelligence.photoSearchEnabled"
     }
 }

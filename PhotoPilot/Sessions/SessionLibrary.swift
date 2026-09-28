@@ -10,6 +10,8 @@ final class SessionLibrary {
     private(set) var lastError: String?
 
     let store: SessionStore
+    /// Second consumer of store events (the store itself has a single subscriber).
+    @ObservationIgnored var onEvent: ((SessionStoreEvent) -> Void)?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
 
     init(store: SessionStore) {
@@ -114,6 +116,7 @@ final class SessionLibrary {
     }
 
     private func apply(_ event: SessionStoreEvent) {
+        defer { onEvent?(event) }
         switch event {
         case .updated(let session):
             if let index = sessions.firstIndex(where: { $0.id == session.id }) {

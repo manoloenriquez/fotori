@@ -10,6 +10,7 @@ final class AppEnvironment {
     let store: SessionStore
     let library: SessionLibrary
     let shoot: ShootEngine
+    let intelligence: PhotoIntelligence
     let imageLoader = ImageLoader()
 
     var selectedTab: RootTabView.Section = .camera
@@ -43,6 +44,7 @@ final class AppEnvironment {
         capturer = cameraEngine
         #endif
         shoot = ShootEngine(capturer: capturer, store: store, feedback: feedback)
+        intelligence = PhotoIntelligence(library: library, sessionStore: store, settings: settings) { [shoot] in shoot.state.isActive }
         library.activeShootSessionID = { [shoot] in shoot.targetSessionID ?? shoot.state.progress?.sessionID }
         camera.onInterruption = { [shoot] reason in shoot.cameraInterrupted(reason) }
         camera.onInterruptionEnded = { [shoot] in shoot.cameraInterruptionEnded() }

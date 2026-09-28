@@ -38,6 +38,10 @@ struct SessionDetailView: View {
         .sheet(item: $exportRequest) { request in
             if let session { ExportSheet(session: session, mode: request.mode) }
         }
+        .task(id: sessionID) {
+            guard picksVisible else { return }
+            await environment.intelligence.loadAnalysis(for: sessionID)
+        }
         .fullScreenCover(isPresented: $reviewing) {
             if let session {
                 PhotoReviewView(session: session, onViewFavorites: { favoritesOnly = true }) {
@@ -57,6 +61,9 @@ struct SessionDetailView: View {
                     .padding(.horizontal, Theme.Space.l)
                     .padding(.top, Theme.Space.xs)
                     .accessibilityIdentifier("grid.header")
+                if picksVisible, !session.photos.isEmpty {
+                    PicksStatusRow(session: session)
+                }
                 if photos.isEmpty {
                     EmptyState(
                         symbol: favoritesOnly ? "heart" : "photo",
@@ -96,6 +103,11 @@ struct SessionDetailView: View {
         } message: {
             Text("Photos that were not exported will be gone for good.")
         }
+    }
+
+    /// Development gate (PRD §7): Picks stay hidden until the camera loop passed on a device.
+    private var picksVisible: Bool {
+        environment.settings.intelligenceUIEnabled && environment.settings.picksEnabled
     }
 
     private func headerLine(_ session: Session) -> String {
@@ -139,6 +151,10 @@ struct SessionDetailView: View {
                 Button { exportRequest = ExportRequest(mode: .all) } label: { Label("Export All to Photos", systemImage: "square.and.arrow.up") }
                 Button { exportRequest = ExportRequest(mode: .favorites) } label: { Label("Export Favorites", systemImage: "heart") }
                 Divider()
+                if picksVisible {
+                    NavigationLink(value: PicksRoute(sessionID: sessionID)) { Label("PhotoPilot Picks", systemImage: "sparkles") }
+                    Button { Task { await environment.intelligence.reanalyze(sessionID) } } label: { Label("Reanalyze Shoot", systemImage: "arrow.clockwise") }
+                }
                 Button { showingInfo = true } label: { Label("Shoot Info", systemImage: "info.circle") }
             } label: {
                 Image(systemName: favoritesOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
