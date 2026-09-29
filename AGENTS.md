@@ -30,6 +30,8 @@ third-party packages.
 
 - `PhotoPilot/Intelligence` — Photo Intelligence (v0.3): `AnalysisStore` sidecars, `AnalysisCoordinator`, `VisionPhotoAnalyzer`, `MomentClusterer`, `PicksRanker`, `ModelEnhancer` + `SystemLanguageModelClient` (Foundation Models, iOS 26/27, `#if canImport`), `Search/` (intent, keyword parser, executor, `PhotoSearch`), `UI/` (Picks row, Picks grid, Moment detail, search results). Design record: `docs/PHOTO_INTELLIGENCE.md`.
 
+- `PhotoPilot/Onboarding` — first-run intro (`OnboardingView`, stages in `OnboardingDemos` driven by the pure `DemoTimeline`), `FirstRun` policy + `FirstShootTracker` + `ProductEvents`, `ReviewHintOverlay`, all copy in `OnboardingCopy` → `Resources/Localizable.xcstrings`. Design record: `docs/ONBOARDING.md`.
+
 ## Commands
 - Regenerate project after adding/removing files: `xcodegen generate`
 - Validate: `xcodebuild -project PhotoPilot.xcodeproj -scheme PhotoPilot -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test`
@@ -49,4 +51,5 @@ third-party packages.
 - Camera permission is never requested at launch: `CameraModel` shows a primer (`.permissionNeeded`) and prompts only from its button.
 - Photo Intelligence is derived data: never write analysis into `manifest.json`; bump the matching `AnalysisPipeline` version when a stage's algorithm or prompt changes. The model never sees photo ids and its outputs are validated against a closed set. Keep the user-visible entry points behind `intelligenceUIEnabled` until the device checklist passes. Run the intelligence UI test with `-only-testing:PhotoPilotUITests/PhotoPilotIntelligenceUITests`.
 - Vision on the simulator: every request is pinned to the CPU (`VisionPhotoAnalyzer.pinToCPUIfNeeded`); requests with no CPU stage there (face capture quality, body pose on some runtimes) fail individually and just blank their signals.
+- Onboarding copy lives in `OnboardingCopy` (keys in `Localizable.xcstrings`), never inline in views. First-run flags are written only by Skip / Open Camera (intro), the first review (review hint) and `FirstShootTracker` (first shoot). UI tests that need a brand-new user launch with `--fresh-install`.
 - Env: none.

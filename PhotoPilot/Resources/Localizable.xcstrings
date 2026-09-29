@@ -1,0 +1,318 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "onboarding.set.title": {
+      "comment": "Onboarding page 1 title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set your shoot"
+          }
+        }
+      }
+    },
+    "onboarding.set.body": {
+      "comment": "Onboarding page 1 line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a delay to get into position, how often to shoot, and how many shots."
+          }
+        }
+      }
+    },
+    "onboarding.set.stage": {
+      "comment": "VoiceOver description of the page 1 animation",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shoot controls: delay 10 seconds, interval 1 second, 25 shots, then the Start button."
+          }
+        }
+      }
+    },
+    "onboarding.shoot.title": {
+      "comment": "Onboarding page 2 title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotori takes the photos"
+          }
+        }
+      }
+    },
+    "onboarding.shoot.body": {
+      "comment": "Onboarding page 2 line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set your phone down and pose. Fotori counts you in and keeps shooting."
+          }
+        }
+      }
+    },
+    "onboarding.shoot.stage": {
+      "comment": "VoiceOver description of the page 2 animation",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A countdown from 3, then Fotori takes photo after photo on its own: 1 of 25, 2 of 25, 3 of 25."
+          }
+        }
+      }
+    },
+    "onboarding.pick.title": {
+      "comment": "Onboarding page 3 title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the best"
+          }
+        }
+      }
+    },
+    "onboarding.pick.body": {
+      "comment": "Onboarding page 3 line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe through your shoot. Favorites are the ones you export to Photos."
+          }
+        }
+      }
+    },
+    "onboarding.pick.stage": {
+      "comment": "VoiceOver description of the page 3 animation",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos being reviewed: swipe right to keep, left to reject, up to favorite."
+          }
+        }
+      }
+    },
+    "onboarding.next": {
+      "comment": "Onboarding: next page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "onboarding.finish": {
+      "comment": "Onboarding: last page, first run",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Camera"
+          }
+        }
+      }
+    },
+    "onboarding.done": {
+      "comment": "Onboarding replayed from Settings: last page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "onboarding.skip": {
+      "comment": "Onboarding: skip the introduction",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        }
+      }
+    },
+    "onboarding.close": {
+      "comment": "Onboarding replayed from Settings: close",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "onboarding.page": {
+      "comment": "VoiceOver page indicator",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "onboarding.demo.delay": {
+      "comment": "Demo control label, same as the camera's",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delay"
+          }
+        }
+      }
+    },
+    "onboarding.demo.interval": {
+      "comment": "Demo control label, same as the camera's",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interval"
+          }
+        }
+      }
+    },
+    "onboarding.demo.shots": {
+      "comment": "Demo control label, same as the camera's",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shots"
+          }
+        }
+      }
+    },
+    "onboarding.demo.start": {
+      "comment": "Demo Start button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "settings.howItWorks": {
+      "comment": "Settings row that replays the introduction",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How Fotori Works"
+          }
+        }
+      }
+    },
+    "reviewHint.reject": {
+      "comment": "Review hint: swipe left",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject"
+          }
+        }
+      }
+    },
+    "reviewHint.keep": {
+      "comment": "Review hint: swipe right",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep"
+          }
+        }
+      }
+    },
+    "reviewHint.favorite": {
+      "comment": "Review hint: swipe up",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite"
+          }
+        }
+      }
+    },
+    "reviewHint.line": {
+      "comment": "Review hint explanation",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe or tap. Favorites are the ones you export."
+          }
+        }
+      }
+    },
+    "reviewHint.dismiss": {
+      "comment": "Dismiss the review hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        }
+      }
+    },
+    "reviewHint.accessibility": {
+      "comment": "VoiceOver version of the review hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right or tap Keep to keep a photo, swipe left or tap Reject to reject it, swipe up or tap Favorite to favorite it. Favorites are the ones you export."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

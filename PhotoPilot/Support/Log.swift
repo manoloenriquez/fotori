@@ -8,4 +8,5 @@ nonisolated enum Log {
     static let shoot = Logger(subsystem: subsystem, category: "shoot")
     static let sessions = Logger(subsystem: subsystem, category: "sessions")
     static let export = Logger(subsystem: subsystem, category: "export")
+    static let events = Logger(subsystem: subsystem, category: "events")
 }

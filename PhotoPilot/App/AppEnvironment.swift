@@ -22,8 +22,11 @@ final class AppEnvironment {
     init(settings providedSettings: AppSettings? = nil, storeRoot: URL? = nil) {
         let settings = providedSettings ?? AppSettings(defaults: Self.defaults())
         self.settings = settings
-        if Self.isUITesting {
+        if Self.isUITesting, !Self.isFreshInstall {
             settings.hasCompletedOnboarding = true
+            settings.hasSeenReviewHint = true
+        }
+        if Self.isUITesting {
             // Keep UI test runs silent and independent of cue timing.
             settings.voiceGuidance = false
             settings.countdownSounds = false
@@ -33,10 +36,10 @@ final class AppEnvironment {
         camera = CameraModel(engine: cameraEngine, preferredPosition: settings.defaultCamera)
         store = SessionStore(rootURL: storeRoot ?? Self.storeRoot())
         library = SessionLibrary(store: store)
-        let feedback = ShootAnnouncer(
+        let feedback = FirstShootTracker(wrapping: ShootAnnouncer(
             voiceEnabled: { [settings] in settings.voiceGuidance },
             soundsEnabled: { [settings] in settings.countdownSounds }
-        )
+        ), settings: settings)
         let capturer: any PhotoCapturing
         #if DEBUG && targetEnvironment(simulator)
         capturer = SimulatedPhotoCapturer()
@@ -67,6 +70,16 @@ final class AppEnvironment {
 
     func cancelContinue() {
         continuingSessionID = nil
+    }
+
+    /// UI-test hook: behave like a brand-new install (intro and hints unseen). Wins over the
+    /// defaults `--ui-testing` sets. Compiled out of release builds.
+    private static var isFreshInstall: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--fresh-install")
+        #else
+        false
+        #endif
     }
 
     /// UI-test hook; compiled out of release builds.

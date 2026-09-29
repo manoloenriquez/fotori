@@ -1,6 +1,6 @@
 # Fotori — Product Requirements Document
 
-**Status:** v0.3 — v0.2 plus the Photo Intelligence layer (Picks, Moments, Search) built and unit-tested behind a development flag (see `docs/PHOTO_INTELLIGENCE.md`). Real-camera paths not yet run on hardware.
+**Status:** v0.4 — v0.3 plus a native onboarding walkthrough and first-use hints (`docs/ONBOARDING.md`). v0.3 — v0.2 plus the Photo Intelligence layer (Picks, Moments, Search) built and unit-tested behind a development flag (see `docs/PHOTO_INTELLIGENCE.md`). Real-camera paths not yet run on hardware.
 **Last updated:** 2026-09-27
 **Audience:** coding agents and contributors. Read this, then `AGENTS.md` and `docs/ARCHITECTURE.md`, before changing anything.
 
@@ -130,7 +130,7 @@ Legend: ✅ built and verified on simulator · 🔶 built, needs physical iPhone
 | Gallery: open session after shoot, confirm deletion | ✅ |
 | Storage: used, manage, delete all | ✅ |
 | About: version, privacy statement | ✅ |
-| One-screen onboarding, no account | ✅ |
+| Onboarding, no account (see 3.10) | ✅ |
 
 ### 3.7 Distance shooting and feedback (v0.2)
 | Requirement | Status | Notes |
@@ -226,6 +226,24 @@ Design record: `docs/PHOTO_INTELLIGENCE.md` (API verification, data model, ranki
 | Core Spotlight | ⏳ | **Deliberately not used for photos**: iOS has no app-private Spotlight index and every indexed item is surfaced by system search. A future opt-in may index session titles only. |
 | Privacy statement | ✅ | "Photo Intelligence runs on this iPhone using Apple's on-device frameworks. Your photos and their descriptions never leave the device." Accurate for V1: no Private Cloud Compute path exists in the app. |
 | No judgement of people | ✅ | Prompts forbid it; outputs are closed enums; no numeric score is ever shown. |
+
+### 3.10 Onboarding (v0.4)
+Design record: `docs/ONBOARDING.md`. Goal: a new user understands *set a timer and a number of shots → Fotori takes them → keep the ones you like* in about 15 s, then reaches the real camera.
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Three-page native walkthrough: **Set your shoot** · **Fotori takes the photos** · **Keep the best** | ✅ | Each page is an animated picture of the real UI (the camera's own `ShootParameterControl`, the countdown and counter, the review stamps) plus one line. No video, no stock imagery: abstract sample frames. Animations loop silently; pages never advance on their own. |
+| Skippable; relaunch mid-intro restarts it | ✅ | Skip on pages 1–2; only Skip or **Open Camera** marks it done. |
+| Permission after understanding | ✅ | Open Camera → the camera's existing permission primer → system prompt. Photos access stays deferred to export. |
+| First-shoot hint on the camera | ✅ | Existing, data-driven ("…you'll have 10 s… Fotori then takes 25 photos"), until the first shoot saves photos. |
+| One-time review hint | ✅ | First review ever: ← Reject · Keep → · ↑ Favorite, "Favorites are the ones you export", Got it. Never blocks a swipe; gone on the first decision. |
+| Replay | ✅ | Settings › About › **How Fotori Works**; never changes first-run state. |
+| Existing users not forced through it | ✅ | They already have the completion flag; a library with shoots also counts as existing. The review hint is skipped for anyone who has decided a photo before. |
+| Accessibility | ✅ | VoiceOver reads each demo as one described image; Reduce Motion and VoiceOver show still final frames with cross-fades; text scales and scrolls at accessibility sizes while the demo keeps a fixed size. |
+| Localization-ready copy | ✅ | All strings in `OnboardingCopy` → `Localizable.xcstrings`. |
+| Product-event seam | ✅ | `ProductEvents` logs onboarding started/skipped/completed/replayed, review hint shown, first shoot started/completed. No analytics SDK. |
+
+Findings the onboarding work exposed in the core product (not changed here): the tab says **Sessions** while every other surface says **shoot**; **Interval** isn't self-explanatory on the camera (a "Time between photos" subtitle in its sheet would help); **Keep vs Favorite** is teachable in one line today, but if testers still ask what Keep does, consider a two-way review (Reject / Favorite) with keep as the default.
 
 ## 7. Roadmap
 

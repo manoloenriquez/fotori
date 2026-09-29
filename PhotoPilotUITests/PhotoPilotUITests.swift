@@ -185,3 +185,72 @@ final class PhotoPilotIntelligenceUITests: XCTestCase {
         XCTAssertTrue(header.waitForExistence(timeout: 5))
     }
 }
+
+/// First-run experience on a brand-new install (`--fresh-install`: intro and hints unseen).
+final class OnboardingUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--fresh-install"]
+        app.launch()
+    }
+
+    @MainActor
+    func testIntroWalksThroughToTheCamera() {
+        let next = app.buttons["onboarding.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "fresh install shows the introduction")
+        XCTAssertTrue(app.staticTexts["Set your shoot"].exists)
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Fotori takes the photos"].waitForExistence(timeout: 3))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Keep the best"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["onboarding.skip"].exists, "the last page's button already leaves")
+        app.buttons["onboarding.finish"].tap()
+        XCTAssertTrue(app.buttons["shoot.start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Camera"].isSelected)
+    }
+
+    @MainActor
+    func testSkipGoesStraightToTheCameraAndReplayWorksFromSettings() {
+        XCTAssertTrue(app.buttons["onboarding.skip"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.skip"].tap()
+        XCTAssertTrue(app.buttons["shoot.start"].waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Settings"].tap()
+        let replay = app.buttons["settings.howItWorks"]
+        for _ in 0..<8 where !replay.isHittable { app.swipeUp() }
+        replay.tap()
+        XCTAssertTrue(app.staticTexts["Set your shoot"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.next"].tap()
+        app.buttons["onboarding.next"].tap()
+        XCTAssertEqual(app.buttons["onboarding.finish"].label, "Done")
+        app.buttons["onboarding.finish"].tap()
+        XCTAssertTrue(replay.waitForExistence(timeout: 5), "replay returns to Settings")
+    }
+
+    @MainActor
+    func testReviewHintAppearsOnceOnTheFirstReview() {
+        app.buttons["onboarding.skip"].tap()
+        app.buttons["shoot.delay"].tap(); app.buttons["Off"].firstMatch.tap()
+        app.buttons["shoot.interval"].tap(); app.buttons["Fast"].firstMatch.tap()
+        app.buttons["shoot.shots"].tap(); app.buttons["10"].firstMatch.tap()
+        app.buttons["shoot.start"].tap()
+        let review = app.buttons["grid.review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 30))
+        review.tap()
+
+        let gotIt = app.buttons["reviewHint.dismiss"]
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 5), "first review shows the swipe hint")
+        gotIt.tap()
+        XCTAssertFalse(gotIt.waitForExistence(timeout: 1))
+        app.buttons["review.keep"].tap()
+        app.buttons["review.close"].tap()
+
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        review.tap()
+        XCTAssertTrue(app.buttons["review.keep"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["reviewHint.dismiss"].exists, "the hint is shown only once")
+    }
+}

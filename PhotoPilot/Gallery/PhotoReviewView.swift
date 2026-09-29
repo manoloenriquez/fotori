@@ -19,6 +19,7 @@ struct PhotoReviewView: View {
     @State private var toast: ToastState?
     @State private var toastTask: Task<Void, Never>?
     @State private var confirmingDelete = false
+    @State private var showsHint = false
     @State private var exportRequest: ExportRequest?
     /// Flag writes are chained so they reach the store in decision order.
     @State private var persistence: Task<Void, Never>?
@@ -53,6 +54,12 @@ struct PhotoReviewView: View {
                     photos(in: proxy.size)
                 }
             }
+            .overlay {
+                if showsHint, !review.isComplete {
+                    ReviewHintOverlay { withAnimation(Theme.quick) { showsHint = false } }
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .top) { header }
             .overlay(alignment: .bottom) {
                 VStack(spacing: Theme.Space.m) {
@@ -68,6 +75,15 @@ struct PhotoReviewView: View {
         }
         .preferredColorScheme(.dark)
         .onChange(of: review.current, initial: true) { _, _ in prefetchUpcoming() }
+        .onAppear {
+            // Decided once, on the first review ever: shown to a brand-new reviewer, silently
+            // retired for anyone who has decided photos before.
+            let settings = environment.settings
+            guard !settings.hasSeenReviewHint else { return }
+            showsHint = FirstRun.showsReviewHint(hasSeenReviewHint: false, sessions: library.sessions)
+            settings.hasSeenReviewHint = true
+            if showsHint { ProductEvents.record(.reviewHintShown) }
+        }
         .sheet(item: $exportRequest) { request in
             if let session { ExportSheet(session: session, mode: request.mode) }
         }
@@ -159,21 +175,16 @@ struct PhotoReviewView: View {
         let horizontal = dragOffset.width
         let vertical = dragOffset.height
         if vertical < -commit / 2, abs(horizontal) < abs(vertical) {
-            stamp("Favorite", symbol: "heart.fill", color: Theme.favorite, opacity: min(1, -vertical / commit))
+            stamp(.favorite, opacity: min(1, -vertical / commit))
         } else if horizontal > commit / 2 {
-            stamp("Keep", symbol: "checkmark", color: Theme.keep, opacity: min(1, horizontal / commit))
+            stamp(.keep, opacity: min(1, horizontal / commit))
         } else if horizontal < -commit / 2 {
-            stamp("Reject", symbol: "xmark", color: Theme.destructive, opacity: min(1, -horizontal / commit))
+            stamp(.reject, opacity: min(1, -horizontal / commit))
         }
     }
 
-    private func stamp(_ text: String, symbol: String, color: Color, opacity: Double) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, Theme.Space.l)
-            .padding(.vertical, Theme.Space.m)
-            .background(.regularMaterial, in: Capsule())
+    private func stamp(_ style: ReviewDecisionStyle, opacity: Double) -> some View {
+        DecisionStamp(style: style)
             .opacity(opacity)
             .padding(.top, 96)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -300,6 +311,7 @@ struct PhotoReviewView: View {
     // MARK: Decisions
 
     private func decide(_ decision: ReviewSession.Decision, exit: CGSize) {
+        if showsHint { withAnimation(Theme.quick) { showsHint = false } }
         exitDirection = exit
         Haptics.decision()
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Theme.flick) {

@@ -20,6 +20,13 @@ struct PhotoPilotApp: App {
                         environment.settings.analyzeAutomatically = false
                     }
                     await environment.library.load()
+                    // An install that predates the onboarding flag but already has shoots is
+                    // an existing user: don't greet them with the introduction.
+                    let settings = environment.settings
+                    if !settings.hasCompletedOnboarding,
+                       FirstRun.isExistingUser(hasCompletedOnboarding: false, sessionCount: environment.library.sessions.count) {
+                        settings.hasCompletedOnboarding = true
+                    }
                     await environment.intelligence.start()
                 }
                 .onChange(of: environment.shoot.state.isActive) { _, _ in

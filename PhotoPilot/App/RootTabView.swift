@@ -20,8 +20,13 @@ struct RootTabView: View {
                 SettingsView()
             }
         }
-        .fullScreenCover(isPresented: Binding(get: { !settings.hasCompletedOnboarding }, set: { if !$0 { settings.hasCompletedOnboarding = true } })) {
-            OnboardingView { settings.hasCompletedOnboarding = true }
+        // Only Skip or finishing writes the flag; any other dismissal leaves the intro to
+        // run again next launch.
+        .fullScreenCover(isPresented: Binding(get: { FirstRun.showsIntro(hasCompletedOnboarding: settings.hasCompletedOnboarding) }, set: { _ in })) {
+            OnboardingView(mode: .firstRun) { _ in
+                environment.selectedTab = .camera
+                settings.hasCompletedOnboarding = true
+            }
         }
     }
 }

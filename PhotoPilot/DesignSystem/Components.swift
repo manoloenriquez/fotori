@@ -149,3 +149,45 @@ struct ThinProgressBar: View {
         .accessibilityHidden(true)
     }
 }
+
+/// The review decisions' shared look: one symbol, one colour, one word. Used by the review
+/// screen's drag stamps, the onboarding demo and the first-review hint so they always agree.
+enum ReviewDecisionStyle: CaseIterable {
+    case keep, reject, favorite
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .keep: OnboardingCopy.hintKeep
+        case .reject: OnboardingCopy.hintReject
+        case .favorite: OnboardingCopy.hintFavorite
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .keep: "checkmark"
+        case .reject: "xmark"
+        case .favorite: "heart.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .keep: Theme.keep
+        case .reject: Theme.destructive
+        case .favorite: Theme.favorite
+        }
+    }
+}
+
+struct DecisionStamp: View {
+    let style: ReviewDecisionStyle
+    var compact = false
+
+    var body: some View {
+        Label { Text(style.title).lineLimit(1).fixedSize() } icon: { Image(systemName: style.symbol) }
+            .font(compact ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+            .foregroundStyle(style.color)
+            .padding(.horizontal, compact ? Theme.Space.m : Theme.Space.l)
+            .padding(.vertical, compact ? Theme.Space.s : Theme.Space.m)
+            .background(.regularMaterial, in: Capsule())
+    }
+}

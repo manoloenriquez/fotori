@@ -6,6 +6,7 @@ struct SettingsView: View {
     @State private var storageUsed: Int64?
     @State private var confirmingDeleteAll = false
     @State private var channel: DistributionChannel = .appStore
+    @State private var replayingIntro = false
     #if DEBUG
     @State private var evalRunning = false
     @State private var evalReport: String?
@@ -124,6 +125,12 @@ struct SettingsView: View {
                         .disabled(environment.library.sessions.isEmpty)
                 }
                 Section("About") {
+                    Button {
+                        replayingIntro = true
+                    } label: {
+                        Label { Text(OnboardingCopy.replayRow) } icon: { Image(systemName: "play.circle") }
+                    }
+                    .accessibilityIdentifier("settings.howItWorks")
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     LabeledContent("Privacy", value: "On-device only")
                     Text("Photos stay on this phone until you export them. Nothing is uploaded and there is no account.")
@@ -136,6 +143,9 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .task(id: environment.library.sessions.count) { storageUsed = await environment.library.storageUsed() }
             .task { channel = await DistributionChannel.current() }
+            .fullScreenCover(isPresented: $replayingIntro) {
+                OnboardingView(mode: .replay) { _ in replayingIntro = false }
+            }
             .onChange(of: settings.cameraConfiguration) { _, configuration in
                 Task { await environment.camera.apply(configuration: configuration) }
             }

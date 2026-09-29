@@ -69,7 +69,7 @@ struct CameraView: View {
         .onChange(of: shoot.state) { _, state in
             guard case .finished(let summary) = state else { return }
             environment.cancelContinue()
-            if summary.captured > 0 { settings.hasCompletedFirstShoot = true }
+            // `FirstShootTracker` records the first completed shoot for every trigger.
             // A countdown the user cancelled at the phone needs no completion state.
             if ShootStatusContent.finished(summary) == nil { shoot.dismissSummary() }
         }

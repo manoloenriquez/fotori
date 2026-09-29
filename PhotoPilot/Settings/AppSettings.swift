@@ -37,6 +37,8 @@ final class AppSettings {
 
     // Onboarding
     var hasCompletedOnboarding: Bool { didSet { defaults.set(hasCompletedOnboarding, forKey: Key.onboarding) } }
+    /// The one-time swipe hint on the first review was shown (or skipped for an existing user).
+    var hasSeenReviewHint: Bool { didSet { defaults.set(hasSeenReviewHint, forKey: Key.reviewHint) } }
 
     // Gallery
     var autoOpenSessionAfterShoot: Bool { didSet { defaults.set(autoOpenSessionAfterShoot, forKey: Key.autoOpenSession) } }
@@ -58,6 +60,7 @@ final class AppSettings {
         hasCompletedFirstShoot = defaults.bool(forKey: Key.firstShoot)
         haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
         hasCompletedOnboarding = defaults.bool(forKey: Key.onboarding)
+        hasSeenReviewHint = defaults.bool(forKey: Key.reviewHint)
         #if DEBUG
         let launchFlag = ProcessInfo.processInfo.arguments.contains("--intelligence-ui")
         #else
@@ -127,6 +130,7 @@ final class AppSettings {
         static let countdownSounds = "shoot.countdownSounds"
         static let haptics = "shoot.haptics"
         static let onboarding = "onboarding.completed"
+        static let reviewHint = "onboarding.reviewHintSeen"
         static let voiceGuidance = "shoot.voiceGuidance"
         static let firstShoot = "onboarding.firstShootDone"
         static let autoOpenSession = "gallery.autoOpenSessionAfterShoot"
