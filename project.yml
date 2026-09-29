@@ -23,7 +23,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     # Bump CURRENT_PROJECT_VERSION for every TestFlight upload; App Store Connect rejects duplicates.
     MARKETING_VERSION: "0.3.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
 targets:
   PhotoPilot:
     type: application

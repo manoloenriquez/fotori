@@ -21,6 +21,21 @@ xcodebuild -exportArchive -archivePath build/PhotoPilot.xcarchive -exportPath bu
 
 `scripts/ExportOptions.plist` exports an App Store Connect IPA to `build/export/`. Upload it with Xcode → Organizer → Distribute App, with Transporter, or by changing `destination` to `upload` in a copy of the plist. **Bump `CURRENT_PROJECT_VERSION` in `project.yml` before every upload**; App Store Connect rejects a repeated build number.
 
+## Upload history
+
+| Build | Version | Uploaded | Contents |
+|---|---|---|---|
+| 1 | 0.3.0 | — | Rejected by validation (90474: universal build, portrait only). Never processed. |
+| 2 | 0.3.0 | 2026-09-28 | First TestFlight build (named PhotoPilot). |
+| 3 | 0.3.0 | — | Rebrand only; superseded before upload. |
+| 4 | 0.3.0 | 2026-09-29 | Fotori name, new onboarding + review hint, off-main shoot audio, Picks & Search in Settings › Beta. |
+
+## What's new in build 4 (paste into "What to Test")
+
+- The app is now called **Fotori**.
+- New first-launch introduction: three short animated steps, then the camera. Replay it any time from Settings › About › How Fotori Works. (Existing testers won't see it automatically; please try the replay and tell us whether it made the app clearer.)
+- The first time you review a shoot, a one-time hint shows the swipes.
+
 ## Beta App Description
 
 Fotori is your personal photographer. Put your iPhone on a tripod or lean it against something, pick a delay, an interval and how many photos, tap Start and walk into frame. Fotori counts you in out loud and takes a series of photos automatically while you pose. Every shoot stays inside the app until you've swiped through it: keep, favorite or reject each photo, then export only the ones you want to your Photos library. No account, nothing uploaded.
