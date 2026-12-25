@@ -33,6 +33,7 @@ third-party packages.
 - `PhotoPilot/Onboarding` — first-run intro (`OnboardingView`, stages in `OnboardingDemos` driven by the pure `DemoTimeline`), `FirstRun` policy + `FirstShootTracker` + `ProductEvents`, `ReviewHintOverlay`, all copy in `OnboardingCopy` → `Resources/Localizable.xcstrings`. Design record: `docs/ONBOARDING.md`.
 
 ## Commands
+- TestFlight: `asc workflow run check` (unsigned archive, safe) · `asc workflow run testflight` (**uploads**; ask the owner first). Details: `docs/TESTFLIGHT.md`.
 - Regenerate project after adding/removing files: `xcodegen generate`
 - Validate: `xcodebuild -project PhotoPilot.xcodeproj -scheme PhotoPilot -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test`
 - Build only: same command with `build`

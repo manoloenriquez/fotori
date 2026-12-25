@@ -13,13 +13,38 @@ The existing App Store Connect app keeps its bundle ID; only the name changes. *
 
 ## Build and upload
 
+Releases run through the [`asc`](https://github.com/rorkai/App-Store-Connect-CLI) CLI (`brew install asc`), defined in
+`.asc/workflow.json`. Run from the repo root.
+
+```bash
+asc workflow run check
+```
+
+`check` makes an unsigned Release archive: no Apple account, no upload.
+
+```bash
+asc workflow run testflight GROUP:"Internal" NOTES:"What changed"
+```
+
+`testflight` signs, uploads, waits for processing, then sets the notes and adds the build to that **internal** group
+(both optional). It never submits for review and refuses external groups. It uploads for real: agents ask the owner first.
+
+- Once per Mac: `asc auth login` with an App Manager team key, and Xcode signed in to the team (it does the signing).
+- Once per app: create the app record on the App Store Connect website.
+- It stops on uncommitted changes. `ALLOW_DIRTY:1` overrides that; agents need the owner's OK to use it.
+- The build number is set for the archive automatically (highest build in App Store Connect + 1). The version comes from `MARKETING_VERSION`.
+- If a run fails, fix the cause and add `--resume RUN_ID` (printed on failure). It won't upload the same build twice.
+  A fresh run makes a new build. After changing code, start fresh.
+
+### By hand
+
 ```bash
 xcodegen generate
 xcodebuild -project PhotoPilot.xcodeproj -scheme PhotoPilot -configuration Release -destination 'generic/platform=iOS' -archivePath build/PhotoPilot.xcarchive -allowProvisioningUpdates archive
 xcodebuild -exportArchive -archivePath build/PhotoPilot.xcarchive -exportPath build/export -exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates
 ```
 
-`scripts/ExportOptions.plist` exports an App Store Connect IPA to `build/export/`. Upload it with Xcode → Organizer → Distribute App, with Transporter, or by changing `destination` to `upload` in a copy of the plist. **Bump `CURRENT_PROJECT_VERSION` in `project.yml` before every upload**; App Store Connect rejects a repeated build number.
+`scripts/ExportOptions.plist` exports an App Store Connect IPA to `build/export/`. Upload it with Xcode → Organizer → Distribute App, with Transporter, or by changing `destination` to `upload` in a copy of the plist. **When uploading by hand, first set `CURRENT_PROJECT_VERSION` in `project.yml` above the latest uploaded build**; App Store Connect rejects a repeated build number.
 
 ## Upload history
 
@@ -29,6 +54,7 @@ xcodebuild -exportArchive -archivePath build/PhotoPilot.xcarchive -exportPath bu
 | 2 | 0.3.0 | 2026-09-28 | First TestFlight build (named PhotoPilot). |
 | 3 | 0.3.0 | — | Rebrand only; superseded before upload. |
 | 4 | 0.3.0 | 2026-09-29 | Fotori name, new onboarding + review hint, off-main shoot audio, Picks & Search in Settings › Beta. |
+| 78 | 0.3.0 | 2026-12-25 | Same code as build 4 (commit `73361a0`), renewed because build 4 expires 2026-12-28. Internal and external testers. Numbers 5–77 were never uploaded: a signed test export registered 77. |
 
 ## What's new in build 4 (paste into "What to Test")
 
